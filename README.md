@@ -196,13 +196,14 @@ declarations. A form needs an `action`. HTML has no PUT or DELETE, so a `#[Link]
 POST that carries `_method`, as a field it sends or in the query of the action, throws `LinkException`, and
 `HtmlLinkAuditor` reports such a form as `method-override`.
 
-A form is sent with the fields a browser sends when Enter submits it: the hidden inputs inside it and its first submit
-button, each with a name and no `disabled` attribute. A CSRF token the page carries goes with it, and the link query is
-overlaid on the fields; the values are sent as JSON. An input outside the form that names it with a `form` attribute is
-not sent, and a `disabled` on an enclosing `<fieldset>` is ignored, so its inputs are sent. A link query fills the query
-of the href the representation gives, not a variable already expanded into its path. Only the path and query of a URI or
-an href go to the server, so `page://self/item` and `//other.example/item` both request `/item`. Cookies are kept across
-the requests of one `HttpResource`. A crawl link is not followed over HTTP.
+A form is sent with the hidden inputs inside it and its first submit button, which a browser sends when Enter submits
+it, each with a name and no `disabled` attribute; other controls, such as a text input, are not sent. A CSRF token the
+page carries goes with it, and the link query is overlaid on the fields; the values are sent as JSON. An input outside
+the form that names it with a `form` attribute is not sent, and a `disabled` on an enclosing `<fieldset>` is ignored, so
+its inputs are sent. A link query fills the query of the href the representation gives, not a variable already expanded
+into its path. Only the path and query of a URI or an href go to the server, so `page://self/item` and
+`//other.example/item` both request `/item`. Cookies are kept across the requests of one `HttpResource`. A crawl link is
+not followed over HTTP.
 
 ## Requirements
 
