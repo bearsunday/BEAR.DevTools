@@ -187,20 +187,22 @@ public function testCreateAndUpdate(): void
 ```
 
 `DeclaredMethodLinker` also follows the links of an `#[Embed]` src, so bind it only where a link that is not GET may run.
+A `new:` link adds its result to the body; over HTTP the view stays the server's response.
 
 `HttpResource` finds a rel and its method in the HAL `_links`, then in the HTML, then in the `Link` header (its `method`
 parameter). In the HTML, an `<a>`, `<area>` or `<link>` is a GET, and a `<form>` is a POST when its `method` is `post`
 and a GET otherwise, as a browser submits it: the affordances `HtmlLinkAuditor` checks against the `#[Link]`
 declarations. A form needs an `action`. HTML has no PUT or DELETE, so a `#[Link]` that is not a GET is a POST form; a
-POST that carries `_method`, as a hidden input or in the query of the action, throws `LinkException`, and
+POST that carries `_method`, as a field it sends or in the query of the action, throws `LinkException`, and
 `HtmlLinkAuditor` reports such a form as `method-override`.
 
-A form is sent with the hidden inputs inside it that have no `disabled` attribute, so a CSRF token the page carries goes
-with it, and the link query is overlaid on them; the values are sent as JSON. An input outside the form that names it
-with a `form` attribute is not sent, and a `disabled` on an enclosing `<fieldset>` is ignored, so its inputs are sent. A
-link query fills the query of the href the representation gives, not a variable already expanded into its path. Only
-the path and query of a URI or an href go to the server, so `page://self/item` and `//other.example/item` both request
-`/item`. Cookies are kept across the requests of one `HttpResource`. A crawl link is not followed over HTTP.
+A form is sent with the fields a browser sends when Enter submits it: the hidden inputs inside it and its first submit
+button, each with a name and no `disabled` attribute. A CSRF token the page carries goes with it, and the link query is
+overlaid on the fields; the values are sent as JSON. An input outside the form that names it with a `form` attribute is
+not sent, and a `disabled` on an enclosing `<fieldset>` is ignored, so its inputs are sent. A link query fills the query
+of the href the representation gives, not a variable already expanded into its path. Only the path and query of a URI or
+an href go to the server, so `page://self/item` and `//other.example/item` both request `/item`. Cookies are kept across
+the requests of one `HttpResource`. A crawl link is not followed over HTTP.
 
 ## Requirements
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\Dev\Http;
 
 use BEAR\Dev\QueryMerger;
+use BEAR\Resource\Exception\LinkException;
 use BEAR\Resource\NullResourceObject;
 use BEAR\Resource\ResourceObject;
 use PHPUnit\Framework\TestCase;
@@ -42,6 +43,15 @@ final class LinkFollowerTest extends TestCase
         ]);
 
         $this->assertSame(['POST', '/item', ['name' => 'bear']], $this->sent[1]);
+    }
+
+    public function testTheDefaultButtonOfAFormThatOverridesItsMethodIsNotSent(): void
+    {
+        $this->expectException(LinkException::class);
+
+        $this->follow('GET', '/form#link=self:doUpdate', [
+            $this->ro(200, [], '<form class="doUpdate" method="post" action="/item"><button name="_method" value="put">Update</button></form>'),
+        ]);
     }
 
     public function testHiddenInputsAreSentInTheStructureOfTheirNames(): void

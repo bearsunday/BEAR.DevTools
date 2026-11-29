@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0.html),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `HttpResource` let the query of the URI win over the query argument; the query argument now wins, as it does in process.
+- `HttpResource` sends the name and value of a form's first submit button with the form, as a browser does on Enter, so a `_method` on that button throws `LinkException` and `HtmlLinkAuditor` reports it as `method-override`.
+
 ## [1.6.0] - 2026-11-27
 
 ### Added

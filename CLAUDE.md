@@ -73,7 +73,7 @@ src/
 │   ├── LinkHeaderModule.php
 │   ├── LinkHeaderRenderer.php
 │   ├── HtmlLinkAuditor.php
-│   ├── HtmlAffordance.php   # The links and forms of an HTML page, with each form's hidden inputs
+│   ├── HtmlAffordance.php   # The links and forms of an HTML page, with the fields each form sends
 │   └── HtmlTagScanner.php   # Comment-aware tag scanner and attribute tokenizer (internal)
 ├── Http/           # HTTP testing utilities
 │   ├── HttpResource.php

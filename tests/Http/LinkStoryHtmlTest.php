@@ -24,6 +24,7 @@ final class LinkStoryHtmlTest extends AbstractLinkStoryTest
         return [
             'a hidden input' => ['doUpdate'],
             'the query of the action' => ['doDelete'],
+            'the default button' => ['doReplace'],
         ];
     }
 

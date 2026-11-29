@@ -128,6 +128,30 @@ final class HrefExtractorTest extends TestCase
         $this->assertSame(['csrfToken' => 't1'], (new HrefExtractor())->hidden('doCreate', $ro));
     }
 
+    public function testTheFirstSubmitButtonOfTheFormIsSentWithIt(): void
+    {
+        $ro = $this->ro(
+            '<button name="outside" value="x">Outside</button>'
+            . '<form class="doSave" method="post" action="/item">'
+            . '<button type="button" name="preview" value="1">Preview</button><button type="reset" name="clear">Clear</button>'
+            . '<button name="action" value="save">Save</button><input type="submit" name="action" value="publish">'
+            . '</form>',
+        );
+
+        $this->assertSame(['action' => 'save'], (new HrefExtractor())->hidden('doSave', $ro));
+    }
+
+    public function testAFormWhoseFirstSubmitButtonSendsNothingSendsNoButton(): void
+    {
+        $ro = $this->ro(
+            '<form class="doSave" method="post" action="/item">'
+            . '<button name="action" value="save" disabled>Save</button><button name="action" value="publish">Publish</button>'
+            . '</form>',
+        );
+
+        $this->assertSame([], (new HrefExtractor())->hidden('doSave', $ro));
+    }
+
     private function ro(string $view): NullResourceObject
     {
         $ro = new NullResourceObject();

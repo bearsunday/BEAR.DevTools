@@ -221,6 +221,8 @@ final class HtmlLinkAuditorTest extends TestCase
         return [
             'a hidden input' => ['<form action="/item" method="post" class="doUpdate"><input type="hidden" name="_method" value="put"></form>'],
             'the query of the action' => ['<form action="/item?_method=put" method="post" class="doUpdate"></form>'],
+            'the default button' => ['<form action="/item" method="post" class="doUpdate"><button name="_method" value="put">Update</button></form>'],
+            'a submit input' => ['<form action="/item" method="post" class="doUpdate"><input type="submit" name="_method" value="put"></form>'],
         ];
     }
 
