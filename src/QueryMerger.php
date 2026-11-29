@@ -23,7 +23,7 @@ final class QueryMerger
             $uriQueryKeyString[(string) $key] = $value;
         }
 
-        $mergedQuery = $uriQueryKeyString + $query;
+        $mergedQuery = $query + $uriQueryKeyString;
 
         return new Uri($path, $mergedQuery);
     }
