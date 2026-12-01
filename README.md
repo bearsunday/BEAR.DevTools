@@ -205,7 +205,8 @@ attribute is not sent, a control inside it that names another form is sent, and 
 `<fieldset>` is ignored, so its controls are sent. A link query fills the query of the href the representation gives,
 not a variable already expanded into its path. Only the path and query of a URI or an href go to the server, so
 `page://self/item` and `//other.example/item` both request `/item`. Cookies are kept across the requests of one
-`HttpResource`. A crawl link is not followed over HTTP.
+`HttpResource`. A crawl link is not followed over HTTP. The HTML is scanned for tags without a parser, so a `<button>`
+or `<input>` written as text inside `<script>`, `<textarea>` or `<template>` is read as a control.
 
 ## Requirements
 
