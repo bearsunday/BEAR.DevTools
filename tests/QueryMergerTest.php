@@ -29,7 +29,7 @@ class QueryMergerTest extends TestCase
     {
         $uri = ($this->queryMerger)('http://example.com/?a=1', ['id' => '1']);
         $this->assertSame('/', $uri->path);
-        $this->assertSame(['a' => '1', 'id' => '1'], $uri->query);
+        $this->assertSame(['id' => '1', 'a' => '1'], $uri->query);
     }
 
     public function testQueryIsEmpty(): void
@@ -37,5 +37,11 @@ class QueryMergerTest extends TestCase
         $uri = ($this->queryMerger)('http://example.com/?a=1', []);
         $this->assertSame('/', $uri->path);
         $this->assertSame(['a' => '1'], $uri->query);
+    }
+
+    public function testQueryWinsOverTheQueryOfTheUri(): void
+    {
+        $uri = ($this->queryMerger)('http://example.com/?id=1&a=1', ['id' => 2]);
+        $this->assertSame(['id' => 2, 'a' => '1'], $uri->query);
     }
 }

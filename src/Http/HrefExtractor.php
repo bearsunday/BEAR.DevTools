@@ -42,7 +42,8 @@ final class HrefExtractor
     }
 
     /**
-     * The hidden inputs of the form the rel's link is read from; none for a link read from elsewhere
+     * The fields the form the rel's link is read from sends, its hidden inputs and default button; none for a link read
+     * from elsewhere
      *
      * @return array<string, mixed>
      */

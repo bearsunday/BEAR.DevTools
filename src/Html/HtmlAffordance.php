@@ -28,7 +28,13 @@ final readonly class HtmlAffordance
     /** The form index of an input outside any form, whose value no affordance sends */
     private const OUTSIDE_FORM = -1;
 
-    /** @param array<string, mixed> $hidden The hidden inputs of a form, which a browser sends with it, nested as PHP parses `tags[]` or `user[name]` */
+    /** The types of the controls that submit a form; the first in a form is its default button, which Enter presses */
+    private const SUBMIT_TYPES = ['submit', 'image'];
+
+    /**
+     * @param array<string, mixed> $hidden The fields a browser sends with a form submitted by Enter: its hidden inputs and
+     *                                     its first submit button, nested as PHP parses `tags[]` or `user[name]`
+     */
     public function __construct(
         public string $href,
         public string $method,
@@ -47,15 +53,12 @@ final readonly class HtmlAffordance
     {
         /** @var list<array{string, string, string, string}> $found */
         $found = [];
-        /** @var array<int, list<array{string, string}>> $hidden */
-        $hidden = [];
+        /** @var array<int, list<array{string, array<string, string>}>> $controls */
+        $controls = [];
         $form = self::OUTSIDE_FORM;
-        foreach (HtmlTagScanner::scan($html, ['a', 'area', 'link', 'form', '/form', 'input']) as ['tag' => $tag, 'attrs' => $attrs]) {
-            if ($tag === 'input') {
-                $input = self::hiddenInput($attrs);
-                if ($input !== null) {
-                    $hidden[$form][] = $input;
-                }
+        foreach (HtmlTagScanner::scan($html, ['a', 'area', 'link', 'form', '/form', 'input', 'button']) as ['tag' => $tag, 'attrs' => $attrs]) {
+            if ($tag === 'input' || $tag === 'button') {
+                $controls[$form][] = [self::controlType($tag, $attrs), $attrs];
 
                 continue;
             }
@@ -74,10 +77,41 @@ final readonly class HtmlAffordance
 
         $affordances = [];
         foreach ($found as $i => [$href, $method, $rel, $class]) {
-            $affordances[] = new self($href, $method, $rel, $class, self::formFields($hidden[$i] ?? []));
+            $affordances[] = new self($href, $method, $rel, $class, self::formFields(self::sentFields($controls[$i] ?? [])));
         }
 
         return $affordances;
+    }
+
+    /**
+     * The name and value of each control a form submitted by Enter sends, in document order
+     *
+     * @param list<array{string, array<string, string>}> $controls the type and attributes of each control of the form
+     *
+     * @return list<array{string, string}>
+     */
+    private static function sentFields(array $controls): array
+    {
+        $fields = [];
+        $hasDefaultButton = false;
+        foreach ($controls as [$type, $attrs]) {
+            if (in_array($type, self::SUBMIT_TYPES, true)) {
+                if ($hasDefaultButton) {
+                    continue;
+                }
+
+                $hasDefaultButton = true;
+            }
+
+            $field = self::field($type, $attrs);
+            if ($field === null) {
+                continue;
+            }
+
+            $fields[] = $field;
+        }
+
+        return $fields;
     }
 
     /**
@@ -118,7 +152,7 @@ final readonly class HtmlAffordance
         return $this->containsToken($this->rel, $token) || $this->containsToken($this->class, $token);
     }
 
-    /** Whether a POST form carries the method override, as a hidden input or in the query of its action */
+    /** Whether a POST form carries the method override, as a field it sends or in the query of its action */
     public function overridesMethod(): bool
     {
         parse_str((string) parse_url($this->href, PHP_URL_QUERY), $query);
@@ -147,16 +181,33 @@ final readonly class HtmlAffordance
     }
 
     /**
-     * The name and value of a hidden input a browser submits; a disabled one is not submitted
+     * The type of an input, or of a button: `submit` unless it is `reset` or `button`, as a browser reads a missing or
+     * unknown type
+     *
+     * @param array<string, string> $attrs
+     */
+    private static function controlType(string $tag, array $attrs): string
+    {
+        $type = strtolower($attrs['type'] ?? '');
+        if ($tag === 'button' && $type !== 'reset' && $type !== 'button') {
+            return 'submit';
+        }
+
+        return $type;
+    }
+
+    /**
+     * The name and value a hidden input or a default submit button sends; a disabled one sends none, and an image button
+     * sends coordinates, which are left out
      *
      * @param array<string, string> $attrs
      *
      * @return array{string, string}|null
      */
-    private static function hiddenInput(array $attrs): array|null
+    private static function field(string $type, array $attrs): array|null
     {
         $name = $attrs['name'] ?? '';
-        if ($name === '' || strtolower($attrs['type'] ?? '') !== 'hidden' || isset($attrs['disabled'])) {
+        if ($name === '' || ($type !== 'hidden' && $type !== 'submit') || isset($attrs['disabled'])) {
             return null;
         }
 

@@ -11,6 +11,7 @@ class Form extends ResourceObject
 {
     #[Link(rel: 'doCreate', href: '/item', method: 'post')]
     #[Link(rel: 'doUpdate', href: '/item{?id}', method: 'put')]
+    #[Link(rel: 'doReplace', href: '/item{?id}', method: 'put')]
     #[Link(rel: 'doRedirectTwice', href: '/redirect', method: 'post')]
     #[Link(rel: 'doLeave', href: '/redirect', method: 'put')]
     #[Link(rel: 'doLoseLocation', href: '/redirect', method: 'delete')]
