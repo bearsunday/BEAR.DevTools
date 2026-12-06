@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace BEAR\Skeleton\Story;
 
+/** @psalm-type Story = array{uri: string, code: int, path: string, body: array<string, mixed>} */
 final class Stories
 {
-    /** @return array<string, array{uri: string, code: int, path: string, body: array<string, mixed>}> */
+    /** @return array<string, Story> */
     public static function followable(): array
     {
         return [
