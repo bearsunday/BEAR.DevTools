@@ -81,9 +81,16 @@ src/
 │   ├── CurlCommand.php      # The curl command a request is logged as, secret header values hidden (internal)
 │   ├── HrefExtractor.php    # Resolves a link rel from HAL, semantic HTML or a Link header
 │   ├── LinkFollower.php     # Follows the links of a `#link=` fragment over HTTP (internal)
+│   ├── LocalServerHost.php  # Allocates an ephemeral loopback host:port per owner for the process
 │   ├── MultipartForm.php    # multipart/form-data fields of a query that carries a file (internal)
 │   ├── AbstractWorkflowTest.php
 │   └── Exception/           # HalLinkNotFoundException, HttpRequestException
+├── Story/          # URI-driven link story testing and golden semantic log snapshots
+│   ├── AbstractStoryTest.php # Base test class with assertStory(), assertEnd(), and assertTree()
+│   ├── GoldenFiles.php       # Manages golden and received *.stree.txt files (approval workflow)
+│   ├── StoryModule.php       # Wraps an app module with DeclaredMethodLinker and ResourceObservationModule
+│   ├── StoryResource.php     # In-process ResourceInterface with a per-process Ray.Di tmp dir and flushLog()
+│   └── StoryTree.php         # Pure stree renderer and stabilizer for flushed LogJson
 ├── DeclaredLinks.php        # The links a #[Link] declares and the requests they make (internal)
 ├── DeclaredMethodLinker.php # Linker a test binds: follows each link with its declared method
 ├── DevInvoker.php  # Development-specific resource invoker
