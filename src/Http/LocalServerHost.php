@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Http;
 
-use RuntimeException;
+use BEAR\Dev\Http\Exception\LocalServerHostException;
 
 use function array_map;
 use function fclose;
@@ -13,12 +13,7 @@ use function sprintf;
 use function stream_socket_get_name;
 use function stream_socket_server;
 
-/**
- * A loopback host:port that no other process listens on, one per owner for the whole process.
- *
- * The built-in server reports a port it failed to bind as started, so a fixed port shared with
- * another run sends the tests to that run's server.
- */
+/** Allocates a unique free loopback host:port per owner for this process. */
 final class LocalServerHost
 {
     private const ATTEMPTS = 10;
@@ -42,13 +37,13 @@ final class LocalServerHost
             // Port 0 lets the OS pick a free port; it is released for the server to bind right after
             $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
             if ($socket === false) {
-                throw new RuntimeException($error ?: 'Failed to open loopback socket');
+                throw new LocalServerHostException($error ?: 'Failed to open loopback socket');
             }
 
             $host = stream_socket_get_name($socket, false);
             fclose($socket);
             if ($host === false) {
-                throw new RuntimeException('The loopback socket has no name');
+                throw new LocalServerHostException('The loopback socket has no name');
             }
 
             // The OS may hand a released port out again, and another owner's server may not be up yet
@@ -57,7 +52,7 @@ final class LocalServerHost
             }
         }
 
-        throw new RuntimeException(
+        throw new LocalServerHostException(
             sprintf('No loopback port for %s that this process has not given out already', $owner),
         );
     }

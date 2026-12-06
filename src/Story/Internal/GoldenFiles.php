@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story\Internal;
 
-use InvalidArgumentException;
+use BEAR\Dev\Story\Exception\InvalidStoryNameException;
+use BEAR\Dev\Story\Exception\StoryException;
 use Normalizer;
-use RuntimeException;
 
 use function basename;
 use function copy;
@@ -26,11 +26,7 @@ use function str_contains;
 use function trim;
 use function unlink;
 
-/**
- * Manages approved (golden) and received story snapshot files.
- *
- * @internal
- */
+/** @internal */
 final class GoldenFiles
 {
     private readonly string $goldenDir;
@@ -47,7 +43,7 @@ final class GoldenFiles
     {
         $slug = self::slug($storyName);
         if ($slug === '') {
-            throw new InvalidArgumentException(sprintf(
+            throw new InvalidStoryNameException(sprintf(
                 'Story name "%s" produces an empty golden file name.',
                 $storyName,
             ));
@@ -65,11 +61,11 @@ final class GoldenFiles
     {
         $file = $this->receivedFile($storyName);
         if (! is_dir($this->receivedDir) && ! mkdir($this->receivedDir, 0777, true) && ! is_dir($this->receivedDir)) {
-            throw new RuntimeException(sprintf('Failed to create received directory %s.', $this->receivedDir));
+            throw new StoryException(sprintf('Failed to create received directory %s.', $this->receivedDir));
         }
 
         if (file_put_contents($file, $tree) === false) {
-            throw new RuntimeException(sprintf('Failed to write received snapshot %s.', $file));
+            throw new StoryException(sprintf('Failed to write received snapshot %s.', $file));
         }
 
         return $file;
@@ -85,11 +81,7 @@ final class GoldenFiles
         unlink($file);
     }
 
-    /**
-     * Promotes received snapshot files into the golden directory.
-     *
-     * @return list<string> accepted file basenames
-     */
+    /** @return list<string> */
     public function accept(string|null $filter = null): array
     {
         $files = (array) glob($this->receivedDir . '/*.stree.txt');
@@ -106,7 +98,7 @@ final class GoldenFiles
             }
 
             if (! is_dir($this->goldenDir) && ! mkdir($this->goldenDir, 0777, true) && ! is_dir($this->goldenDir)) {
-                throw new RuntimeException(sprintf('Failed to create golden directory %s.', $this->goldenDir));
+                throw new StoryException(sprintf('Failed to create golden directory %s.', $this->goldenDir));
             }
 
             self::moveFile($received, $this->goldenDir . '/' . $name);
@@ -153,7 +145,7 @@ final class GoldenFiles
         }
 
         if (! copy($from, $to) || ! unlink($from)) {
-            throw new RuntimeException(sprintf('Failed to move %s to %s.', $from, $to));
+            throw new StoryException(sprintf('Failed to move %s to %s.', $from, $to));
         }
     }
 }

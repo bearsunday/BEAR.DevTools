@@ -15,11 +15,7 @@ use BEAR\Resource\LinkerInterface;
 use Override;
 use Ray\Di\AbstractModule;
 
-/**
- * Wraps an application module to follow #[Link]-declared methods and record every request into a SemanticLogger.
- *
- * @internal
- */
+/** @internal */
 final class StoryModule extends AbstractModule
 {
     /** @param list<string> $redactedParams */

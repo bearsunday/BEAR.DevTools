@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story;
 
+use BEAR\Dev\Story\Exception\StoryException;
 use BEAR\Dev\Story\Internal\StoryModule;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\Method;
@@ -16,7 +17,6 @@ use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
-use RuntimeException;
 
 use function bin2hex;
 use function getmypid;
@@ -32,10 +32,7 @@ use function sys_get_temp_dir;
 use function unlink;
 
 /**
- * In-process ResourceInterface that follows #[Link]-declared methods and records every request into a SemanticLogger.
- *
- * Manages a private per-process temporary directory for Ray.Di generated classes and cleans up only that
- * owned directory on process shutdown.
+ * In-process ResourceInterface that records story requests into a SemanticLogger.
  *
  * @psalm-import-type Query from Types
  */
@@ -54,8 +51,6 @@ final class StoryResource implements ResourceInterface
     }
 
     /**
-     * Builds a StoryResource for a BEAR.Sunday application context.
-     *
      * @param non-empty-string $appName
      * @param non-empty-string $context
      * @param list<string>     $redactedParams
@@ -179,7 +174,7 @@ final class StoryResource implements ResourceInterface
             bin2hex(random_bytes(6)),
         );
         if (! mkdir($dir, 0700, true) && ! is_dir($dir)) {
-            throw new RuntimeException(sprintf('Failed to create temporary directory %s.', $dir));
+            throw new StoryException(sprintf('Failed to create temporary directory %s.', $dir));
         }
 
         self::$ownedTmpDir = $dir;

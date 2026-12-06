@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story\Internal;
 
-use InvalidArgumentException;
+use BEAR\Dev\Story\Exception\InvalidStoryNameException;
 use Normalizer;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -65,7 +65,7 @@ final class GoldenFilesTest extends TestCase
 
     public function testFileNameRejectsEmptySlug(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvalidStoryNameException::class);
 
         GoldenFiles::fileName('!!!');
     }

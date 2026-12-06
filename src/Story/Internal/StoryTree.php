@@ -20,11 +20,7 @@ use function str_replace;
 
 use const JSON_THROW_ON_ERROR;
 
-/**
- * Pure renderer that formats and stabilizes a flushed LogJson into a snapshot tree.
- *
- * @internal
- */
+/** @internal */
 final class StoryTree
 {
     /** The line a throw sits on moves with any edit above it in that file; the file it names stays */

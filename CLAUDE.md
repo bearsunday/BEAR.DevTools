@@ -84,10 +84,11 @@ src/
 │   ├── LocalServerHost.php  # Allocates an ephemeral loopback host:port per owner for the process
 │   ├── MultipartForm.php    # multipart/form-data fields of a query that carries a file (internal)
 │   ├── AbstractWorkflowTest.php
-│   └── Exception/           # HalLinkNotFoundException, HttpRequestException
+│   └── Exception/           # HalLinkNotFoundException, HttpRequestException, LocalServerHostException
 ├── Story/          # URI-driven link story testing and golden semantic log snapshots
 │   ├── AbstractStoryTest.php  # Base test class with assertStory() and assertEnd()
 │   ├── StoryResource.php      # In-process ResourceInterface with a per-process Ray.Di tmp dir
+│   ├── Exception/             # InvalidStoryNameException, StoryException
 │   └── Internal/
 │       ├── GoldenFiles.php    # Manages golden/received *.stree.txt files (internal)
 │       ├── StoryModule.php    # Wraps an app module with DeclaredMethodLinker and ResourceObservationModule (internal)

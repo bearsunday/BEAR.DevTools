@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story;
 
+use BEAR\Dev\Story\Exception\StoryException;
 use BEAR\Dev\Story\Internal\GoldenFiles;
 use BEAR\Dev\Story\Internal\StoryTree;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
-use LogicException;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
@@ -24,16 +24,7 @@ use function is_string;
 use function property_exists;
 use function sprintf;
 
-/**
- * Base class for URI-driven link story tests.
- *
- * Write story tests once against resource() (typically in ResourceStoryTest). Another transport test
- * extends that class and overrides newResource() to run the same stories over HTTP or a database.
- *
- * When newResource() returns a StoryResource, assertStory() also verifies the rendered semantic log tree
- * against its golden file. On mismatch or missing golden, the actual tree is written under receivedDir()
- * and the test fails without modifying tracked golden files.
- */
+/** Base class for URI-driven link story tests. */
 abstract class AbstractStoryTest extends TestCase
 {
     /** @var array<string, StoryTree> */
@@ -52,7 +43,7 @@ abstract class AbstractStoryTest extends TestCase
         $this->resource = null;
     }
 
-    /** Project root directory; walks up from the test file to the nearest composer.json. */
+    /** Project root directory (nearest composer.json). */
     protected function projectRoot(): string
     {
         $dir = dirname($this->testFile());
@@ -70,11 +61,7 @@ abstract class AbstractStoryTest extends TestCase
         }
     }
 
-    /**
-     * Golden and received snapshot locations; defaults to `golden/` next to the test and `var/tmp/story-received`.
-     *
-     * @internal
-     */
+    /** @internal */
     protected function goldenFiles(): GoldenFiles
     {
         return new GoldenFiles(
@@ -95,7 +82,7 @@ abstract class AbstractStoryTest extends TestCase
         $this->assertTree($resource);
     }
 
-    /** @param array<string, mixed> $body values the end body holds; a dot in a key reaches into nested arrays/objects */
+    /** @param array<string, mixed> $body Dot-notation keys traverse nested arrays/objects */
     protected function assertEnd(ResourceObject $ro, int $code, string $path, array $body = []): void
     {
         $this->assertSame($code, $ro->code);
@@ -145,11 +132,7 @@ abstract class AbstractStoryTest extends TestCase
         );
     }
 
-    /**
-     * PHPUnit marks TestCase::name() and dataName() @internal with no public alternative for resolving a data set key.
-     *
-     * @psalm-suppress InternalMethod
-     */
+    /** @psalm-suppress InternalMethod PHPUnit exposes no public data-set key accessor */
     private function storyName(): string
     {
         $dataName = $this->dataName();
@@ -168,7 +151,7 @@ abstract class AbstractStoryTest extends TestCase
     {
         $file = (new ReflectionClass(static::class))->getFileName();
         if (! is_string($file)) {
-            throw new LogicException(
+            throw new StoryException(
                 'Cannot determine file path for ' . static::class . '; override projectRoot() and goldenFiles().',
             );
         }
