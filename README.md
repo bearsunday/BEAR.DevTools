@@ -273,6 +273,8 @@ vendor/bin/story-accept           # promote all received snapshots
 vendor/bin/story-accept item      # promote matching snapshots only
 ```
 
+See the [Story Testing & `story-accept` guide](https://bearsunday.github.io/BEAR.DevTools/story-testing) for details on the approval workflow, options, and hooks.
+
 ## Requirements
 
 - PHP 8.2 or higher

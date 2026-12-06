@@ -82,6 +82,19 @@ final class StoryAcceptCliTest extends TestCase
         $this->assertStringContainsString('No received story goldens to accept.', $empty['output']);
     }
 
+    public function testHelpPrintsUsageAndDocsUrl(): void
+    {
+        $bin = dirname(__DIR__, 2) . '/bin/story-accept';
+        $lines = [];
+        $exit = 0;
+        exec(sprintf('%s %s --help 2>&1', escapeshellarg(PHP_BINARY), escapeshellarg($bin)), $lines, $exit);
+        $output = implode("\n", $lines);
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('Usage: story-accept', $output);
+        $this->assertStringContainsString('https://bearsunday.github.io/BEAR.DevTools/story-testing', $output);
+    }
+
     /** @return array{exit: int, output: string} */
     private function runCli(string $goldenDir, string $receivedDir, string|null $filter = null): array
     {

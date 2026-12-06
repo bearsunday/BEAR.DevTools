@@ -30,7 +30,22 @@ $filter = null;
 
 foreach (array_slice($argv, 1) as $arg) {
     if ($arg === '-h' || $arg === '--help') {
-        echo "Usage: story-accept [--golden=<dir>] [--received=<dir>] [filter]\n";
+        echo <<<'HELP'
+Usage: story-accept [--golden=<dir>] [--received=<dir>] [filter]
+
+Promote reviewed story snapshots from var/tmp/story-received/ into tests/Story/golden/.
+
+Options:
+  --golden=<dir>    Destination directory (default: <projectRoot>/tests/Story/golden)
+  --received=<dir>  Source directory (default: <projectRoot>/var/tmp/story-received)
+  -h, --help        Show this help message
+
+Arguments:
+  filter            Optional substring filter (matches raw name or normalized slug)
+
+Docs: https://bearsunday.github.io/BEAR.DevTools/story-testing
+
+HELP;
         exit(0);
     }
 
