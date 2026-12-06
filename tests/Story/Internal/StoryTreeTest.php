@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace BEAR\Dev\Story;
+namespace BEAR\Dev\Story\Internal;
 
 use Koriym\SemanticLogger\AbstractContext;
 use Koriym\SemanticLogger\LogJson;
@@ -58,8 +58,8 @@ final class StoryTreeTest extends TestCase
 
     private function projectRoot(): string
     {
-        $packageRoot = dirname(__DIR__, 2);
+        $packageRoot = dirname(__DIR__, 3);
 
-        return is_dir($packageRoot . '/vendor') ? $packageRoot : dirname(__DIR__, 3);
+        return is_dir($packageRoot . '/vendor') ? $packageRoot : dirname(__DIR__, 4);
     }
 }

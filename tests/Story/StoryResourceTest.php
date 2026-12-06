@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\Dev\Story;
 
 use BEAR\AppMeta\Meta;
+use BEAR\Dev\Story\Internal\StoryModule;
 use BEAR\EventSourcing\Resource\SemanticLogInvoker;
 use BEAR\EventSourcing\Resource\SemanticLogLinker;
 use BEAR\Package\Module;

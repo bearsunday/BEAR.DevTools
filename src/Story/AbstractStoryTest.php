@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story;
 
+use BEAR\Dev\Story\Internal\StoryTree;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use LogicException;
