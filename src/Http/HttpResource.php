@@ -11,7 +11,6 @@ use BEAR\Resource\RequestInterface;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use BEAR\Resource\Uri as ResourceUri;
-use Koriym\PhpServer\PhpServer;
 use LogicException;
 use Override;
 
@@ -71,9 +70,6 @@ final class HttpResource implements ResourceInterface
 
     private string $logPath;
     private string $baseUri;
-
-    /** @var array<string, PhpServer> Servers started per host and index, kept alive for the whole process */
-    private static array $servers = [];
     private readonly QueryMerger $queryMerger;
     private readonly CreateResponse $createResponse;
     private readonly LinkFollower $linkFollower;
@@ -93,10 +89,9 @@ final class HttpResource implements ResourceInterface
     /** @param array<string, string> $headers sent with every request, as name => value */
     public function __construct(string $host, string $index, string $logPath = 'php://stderr', array $headers = [])
     {
+        $host = LocalServerHost::start($host, $index);
         $this->baseUri = sprintf('http://%s', $host);
         $this->logPath = $logPath;
-
-        $this->startServer($host, $index);
         $this->queryMerger = new QueryMerger();
         $this->createResponse = new CreateResponse();
         $this->linkFollower = new LinkFollower($this->queryMerger);
@@ -109,6 +104,12 @@ final class HttpResource implements ResourceInterface
         chmod($this->cookieJar, 0600);
     }
 
+    /** @param array<string, string> $headers sent with every request, as name => value */
+    public static function create(string $index, string $logPath = 'php://stderr', array $headers = []): self
+    {
+        return new self('127.0.0.1:0', $index, $logPath, $headers);
+    }
+
     public function __destruct()
     {
         if (! is_file($this->cookieJar)) {
@@ -116,18 +117,6 @@ final class HttpResource implements ResourceInterface
         }
 
         unlink($this->cookieJar);
-    }
-
-    private function startServer(string $host, string $index): void
-    {
-        $id = $host . $index;
-        if (isset(self::$servers[$id])) {
-            return;
-        }
-
-        $server = new PhpServer($host, $index);
-        $server->start();
-        self::$servers[$id] = $server;
     }
 
     /**

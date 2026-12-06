@@ -42,7 +42,7 @@ class DevModule extends AbstractModule
 
 ### HttpResource Client - HTTP Testing Utility
 
-`HttpResource` starts a built-in PHP server and provides an HTTP client interface for testing your BEAR.Sunday applications. Use `LocalServerHost::for(self::class)->host` to allocate a free loopback `host:port` per test class when avoiding fixed port conflicts.
+`HttpResource` starts a built-in PHP server and provides an HTTP client interface for testing your BEAR.Sunday applications. Use `HttpResource::create($index, $logPath)` to allocate a free loopback port automatically and avoid fixed port conflicts.
 
 **Features:**
 - Automatic local server startup
@@ -253,17 +253,18 @@ Run the same stories over HTTP by extending the concrete test class and overridi
 
 ```php
 use BEAR\Dev\Http\HttpResource;
-use BEAR\Dev\Http\LocalServerHost;
 use BEAR\Resource\ResourceInterface;
 
 final class HttpStoryTest extends ResourceStoryTest
 {
     protected function newResource(): ResourceInterface
     {
-        return new HttpResource(LocalServerHost::for(self::class)->host, __DIR__ . '/index.php', __DIR__ . '/log');
+        return HttpResource::create(__DIR__ . '/index.php', __DIR__ . '/log');
     }
 }
 ```
+
+Ready-to-copy templates are available under `template/tests/Story/`.
 
 When a golden snapshot is missing or differs, `assertStory()` writes the actual `stree` output under `var/tmp/story-received/` and fails without modifying tracked files under `golden/` next to the test class. Promote reviewed snapshots with the bundled CLI:
 

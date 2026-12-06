@@ -27,4 +27,12 @@ final class LocalServerHostTest extends TestCase
         $this->assertNotFalse($server, 'the host is free for a server to bind');
         fclose($server);
     }
+
+    public function testHttpResourceCreateAllocatesFreePort(): void
+    {
+        $resource = HttpResource::create(__DIR__ . '/index.php', __DIR__ . '/log');
+        $ro = $resource->get('/form');
+
+        $this->assertSame(200, $ro->code);
+    }
 }
