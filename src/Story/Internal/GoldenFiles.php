@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace BEAR\Dev\Story;
+namespace BEAR\Dev\Story\Internal;
 
 use InvalidArgumentException;
 use Normalizer;
@@ -28,6 +28,8 @@ use function unlink;
 
 /**
  * Manages approved (golden) and received story snapshot files.
+ *
+ * @internal
  */
 final class GoldenFiles
 {
@@ -54,13 +56,11 @@ final class GoldenFiles
         return $slug . '.stree.txt';
     }
 
-    /** @internal */
     public function goldenFile(string $storyName): string
     {
         return $this->goldenDir . '/' . self::fileName($storyName);
     }
 
-    /** @internal */
     public function writeReceived(string $storyName, string $tree): string
     {
         $file = $this->receivedFile($storyName);
@@ -75,7 +75,6 @@ final class GoldenFiles
         return $file;
     }
 
-    /** @internal */
     public function clearReceived(string $storyName): void
     {
         $file = $this->receivedFile($storyName);

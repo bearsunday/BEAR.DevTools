@@ -3,7 +3,7 @@
 
 declare(strict_types=1);
 
-use BEAR\Dev\Story\GoldenFiles;
+use BEAR\Dev\Story\Internal\GoldenFiles;
 
 $autoload = $GLOBALS['_composer_autoload_path']
     ?? (static function (): string {

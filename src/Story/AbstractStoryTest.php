@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story;
 
+use BEAR\Dev\Story\Internal\GoldenFiles;
 use BEAR\Dev\Story\Internal\StoryTree;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
@@ -69,7 +70,11 @@ abstract class AbstractStoryTest extends TestCase
         }
     }
 
-    /** Golden and received snapshot locations; defaults to `golden/` next to the test and `var/tmp/story-received`. */
+    /**
+     * Golden and received snapshot locations; defaults to `golden/` next to the test and `var/tmp/story-received`.
+     *
+     * @internal
+     */
     protected function goldenFiles(): GoldenFiles
     {
         return new GoldenFiles(

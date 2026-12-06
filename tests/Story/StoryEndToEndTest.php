@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story;
 
+use BEAR\Dev\Story\Internal\GoldenFiles;
 use BEAR\Resource\Code;
 use BEAR\Resource\ResourceInterface;
 use Override;

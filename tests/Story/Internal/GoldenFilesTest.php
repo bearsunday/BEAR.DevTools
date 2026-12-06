@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace BEAR\Dev\Story;
+namespace BEAR\Dev\Story\Internal;
 
 use InvalidArgumentException;
 use Normalizer;

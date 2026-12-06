@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story;
 
+use BEAR\Dev\Story\Internal\GoldenFiles;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;

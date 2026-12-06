@@ -87,9 +87,9 @@ src/
 │   └── Exception/           # HalLinkNotFoundException, HttpRequestException
 ├── Story/          # URI-driven link story testing and golden semantic log snapshots
 │   ├── AbstractStoryTest.php  # Base test class with assertStory() and assertEnd()
-│   ├── GoldenFiles.php        # Manages golden/received *.stree.txt files (accept CLI + fileName())
 │   ├── StoryResource.php      # In-process ResourceInterface with a per-process Ray.Di tmp dir
 │   └── Internal/
+│       ├── GoldenFiles.php    # Manages golden/received *.stree.txt files (internal)
 │       ├── StoryModule.php    # Wraps an app module with DeclaredMethodLinker and ResourceObservationModule (internal)
 │       └── StoryTree.php      # Pure stree renderer and stabilizer for flushed LogJson (internal)
 ├── DeclaredLinks.php        # The links a #[Link] declares and the requests they make (internal)

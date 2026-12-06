@@ -265,7 +265,7 @@ final class HttpStoryTest extends ResourceStoryTest
 }
 ```
 
-When a golden snapshot is missing or differs, `assertStory()` writes the actual `stree` output under `var/tmp/story-received/` and fails without modifying tracked files under `golden/` next to the test class (override `goldenFiles()` to customize either path). Promote reviewed snapshots with the bundled CLI:
+When a golden snapshot is missing or differs, `assertStory()` writes the actual `stree` output under `var/tmp/story-received/` and fails without modifying tracked files under `golden/` next to the test class. Promote reviewed snapshots with the bundled CLI:
 
 ```bash
 vendor/bin/story-accept           # promote all received snapshots
