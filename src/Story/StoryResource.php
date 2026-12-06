@@ -53,6 +53,22 @@ final class StoryResource implements ResourceInterface
         $this->logger = $injector->getInstance(SemanticLoggerInterface::class);
     }
 
+    /**
+     * Builds a StoryResource for a BEAR.Sunday application context.
+     *
+     * @param non-empty-string $appName
+     * @param non-empty-string $context
+     * @param list<string>     $redactedParams
+     */
+    public static function create(
+        string $appName,
+        string $context = 'app',
+        array $redactedParams = [],
+        AbstractModule|null $overrideModule = null,
+    ): self {
+        return new self(StoryModule::appModule($appName, $context, $overrideModule), $redactedParams);
+    }
+
     /** @internal */
     public function flushLog(): LogJson
     {

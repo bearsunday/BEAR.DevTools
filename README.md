@@ -224,7 +224,7 @@ class ResourceStoryTest extends AbstractStoryTest
 {
     protected function newResource(): ResourceInterface
     {
-        return new StoryResource($this->appModule(), ['csrfToken']);
+        return StoryResource::create('MyVendor\MyProject', 'app', ['csrfToken']);
     }
 
     /** @return array<string, array{uri: string, code: int, path: string, body: array<string, mixed>}> */

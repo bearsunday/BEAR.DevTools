@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story;
 
-use BEAR\AppMeta\Meta;
-use BEAR\Package\Module;
-use BEAR\Package\Module\ResourceObjectModule;
 use BEAR\Resource\Code;
 use BEAR\Resource\ResourceInterface;
 use Override;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Ray\Di\AbstractModule;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
@@ -65,11 +63,7 @@ final class StoryEndToEndTest extends AbstractStoryTest
     #[Override]
     protected function newResource(): ResourceInterface
     {
-        $meta = new Meta('MyVendor\\MyProject');
-        $appModule = (new Module())($meta, 'app');
-        $appModule->install(new ResourceObjectModule($meta->getResourceListGenerator()));
-
-        return new StoryResource($appModule, ['name']);
+        return StoryResource::create('MyVendor\MyProject', 'app', ['name']);
     }
 
     /** @return array<string, array{uri: string, path: string, body: array<string, mixed>}> */
@@ -154,5 +148,20 @@ final class StoryEndToEndTest extends AbstractStoryTest
 
         $viaObject = $resource->object($instance)();
         $this->assertSame(Code::OK, $viaObject->code);
+    }
+
+    public function testCreateAppliesOverrideModule(): void
+    {
+        $override = new class extends AbstractModule {
+            #[Override]
+            protected function configure(): void
+            {
+            }
+        };
+
+        $resource = StoryResource::create('MyVendor\MyProject', 'app', [], $override);
+        $ro = $resource->get('page://self/form');
+
+        $this->assertSame(Code::OK, $ro->code);
     }
 }
