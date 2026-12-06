@@ -98,6 +98,60 @@ final class HttpStoryTest extends ResourceStoryTest
 }
 ```
 
+## Running Stories over HTML
+
+The same stories can also follow HTML anchors (`<a rel="...">`) and forms (`<form action="..." method="post" rel="...">`) by pointing `HttpResource::create()` at an `html-app` entrypoint (`tests/Http/html-index.php`):
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use MyVendor\MyProject\Bootstrap;
+
+require dirname(__DIR__, 2) . '/vendor/autoload.php';
+exit((new Bootstrap())('html-app', $GLOBALS, $_SERVER));
+```
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace MyVendor\MyProject\Story;
+
+use BEAR\Dev\Http\HttpResource;
+use BEAR\Dev\Story\AbstractStoryTest;
+use BEAR\Resource\ResourceInterface;
+use Override;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
+
+use function dirname;
+
+final class HtmlStoryTest extends AbstractStoryTest
+{
+    #[Override]
+    protected function newResource(): ResourceInterface
+    {
+        return HttpResource::create(
+            dirname(__DIR__) . '/Http/html-index.php',
+            dirname(__DIR__) . '/Http/log',
+            ['Sec-Fetch-Site' => 'same-origin'],
+        );
+    }
+
+    /** @param array<string, mixed> $body */
+    #[DataProviderExternal(Stories::class, 'followable')]
+    public function testStory(string $uri, int $code, string $path, array $body): void
+    {
+        unset($body); // HTML responses leave $ro->body empty and put the rendered HTML in $ro->view.
+        $this->assertStory($uri, $code, $path);
+    }
+}
+```
+
+In HTML representations, `HttpResource` follows `<a>`, `<area>`, and `<link>` with `GET`, and `<form>` with `POST` (sending hidden inputs — such as CSRF tokens — and the first submit button, while keeping cookies across the chain). Forms that override the method with `_method` (for `PUT` or `DELETE`) are refused with `LinkException`. To inspect the rendered HTML of the end page, call `$ro = $this->resource()->get($uri)`, `$this->assertEnd($ro, $code, $path)`, and assert against `(string) $ro->view`.
+
 ## Golden Snapshots & `story-accept`
 
 ### Why Approval Testing (`story-accept`)?
