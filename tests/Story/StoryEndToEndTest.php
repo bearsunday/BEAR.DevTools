@@ -17,7 +17,6 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 
 use function bin2hex;
-use function dirname;
 use function file_get_contents;
 use function is_dir;
 use function random_bytes;
@@ -58,27 +57,9 @@ final class StoryEndToEndTest extends AbstractStoryTest
     }
 
     #[Override]
-    protected function recordsTree(): bool
+    protected function goldenFiles(): GoldenFiles
     {
-        return true;
-    }
-
-    #[Override]
-    protected function projectRoot(): string
-    {
-        return dirname(__DIR__, 2);
-    }
-
-    #[Override]
-    protected function goldenDir(): string
-    {
-        return $this->tempDir . '/golden';
-    }
-
-    #[Override]
-    protected function receivedDir(): string
-    {
-        return $this->tempDir . '/received';
+        return new GoldenFiles($this->tempDir . '/golden', $this->tempDir . '/received');
     }
 
     #[Override]
@@ -88,7 +69,7 @@ final class StoryEndToEndTest extends AbstractStoryTest
         $appModule = (new Module())($meta, 'app');
         $appModule->install(new ResourceObjectModule($meta->getResourceListGenerator()));
 
-        return new StoryResource(new StoryModule($appModule, ['name']));
+        return new StoryResource($appModule, ['name']);
     }
 
     /** @return array<string, array{uri: string, path: string, body: array<string, mixed>}> */
@@ -107,7 +88,7 @@ final class StoryEndToEndTest extends AbstractStoryTest
     #[DataProvider('namedStories')]
     public function testFollowsLinkChainRedactsParamsAndApprovesGolden(string $uri, string $path, array $body): void
     {
-        $receivedFile = $this->receivedDir() . '/create-return-and-update.stree.txt';
+        $receivedFile = $this->tempDir . '/received/create-return-and-update.stree.txt';
 
         try {
             $this->assertStory($uri, Code::OK, $path, $body);
@@ -125,7 +106,7 @@ final class StoryEndToEndTest extends AbstractStoryTest
         $this->assertStringContainsString('close link_response', $tree);
         $this->assertStringNotContainsString('events:', $tree);
 
-        $accepted = (new GoldenFiles($this->goldenDir(), $this->receivedDir()))->accept('create, return and update');
+        $accepted = $this->goldenFiles()->accept('create, return and update');
         $this->assertSame(['create-return-and-update.stree.txt'], $accepted);
 
         $this->assertStory($uri, Code::OK, $path, $body);
@@ -144,7 +125,7 @@ final class StoryEndToEndTest extends AbstractStoryTest
     public function testNumericDataSetKeyIncludesMethodAndIndex(string $uri): void
     {
         $expectedFile = GoldenFiles::fileName(__FUNCTION__ . '-0');
-        $receivedFile = $this->receivedDir() . '/' . $expectedFile;
+        $receivedFile = $this->tempDir . '/received/' . $expectedFile;
 
         try {
             $this->assertStory($uri, Code::OK, '/form', ['page' => 'form']);

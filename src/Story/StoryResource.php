@@ -15,24 +15,23 @@ use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use RuntimeException;
-use SplFileInfo;
 
 use function bin2hex;
 use function getmypid;
 use function is_dir;
+use function is_link;
 use function mkdir;
 use function random_bytes;
 use function register_shutdown_function;
 use function rmdir;
+use function scandir;
 use function sprintf;
 use function sys_get_temp_dir;
 use function unlink;
 
 /**
- * In-process ResourceInterface wired to a StoryModule and its DI-managed SemanticLoggerInterface.
+ * In-process ResourceInterface that follows #[Link]-declared methods and records every request into a SemanticLogger.
  *
  * Manages a private per-process temporary directory for Ray.Di generated classes and cleans up only that
  * owned directory on process shutdown.
@@ -45,13 +44,15 @@ final class StoryResource implements ResourceInterface
     private readonly ResourceInterface $resource;
     private readonly SemanticLoggerInterface $logger;
 
-    public function __construct(AbstractModule $storyModule)
+    /** @param list<string> $redactedParams */
+    public function __construct(AbstractModule $module, array $redactedParams = [])
     {
-        $injector = new Injector($storyModule, self::ownedTmpDir());
+        $injector = new Injector(new StoryModule($module, $redactedParams), self::ownedTmpDir());
         $this->resource = $injector->getInstance(ResourceInterface::class);
         $this->logger = $injector->getInstance(SemanticLoggerInterface::class);
     }
 
+    /** @internal */
     public function flushLog(): LogJson
     {
         return $this->logger->flush();
@@ -178,16 +179,23 @@ final class StoryResource implements ResourceInterface
             return;
         }
 
-        $entries = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST,
-        );
+        $entries = scandir($dir);
+        if ($entries === false) {
+            return;
+        }
+
         foreach ($entries as $entry) {
-            if (! $entry instanceof SplFileInfo) {
+            if ($entry === '.' || $entry === '..') {
                 continue;
             }
 
-            $entry->isDir() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
+            $path = $dir . '/' . $entry;
+            if (is_dir($path) && ! is_link($path)) {
+                self::removeOwnedDir($path);
+                continue;
+            }
+
+            @unlink($path);
         }
 
         @rmdir($dir);

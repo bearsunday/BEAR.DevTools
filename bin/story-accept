@@ -1,0 +1,68 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use BEAR\Dev\Story\GoldenFiles;
+
+$autoload = $GLOBALS['_composer_autoload_path']
+    ?? (static function (): string {
+        foreach ([__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'] as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return __DIR__ . '/../vendor/autoload.php';
+    })();
+
+if (! is_string($autoload) || ! is_readable($autoload)) {
+    fwrite(STDERR, "story-accept: Composer autoloader not found. Run 'composer install' first.\n");
+    exit(1);
+}
+
+require_once $autoload;
+
+$projectRoot = dirname($autoload, 2);
+$goldenDir = $projectRoot . '/tests/Story/golden';
+$receivedDir = $projectRoot . '/var/tmp/story-received';
+$filter = null;
+
+foreach (array_slice($argv, 1) as $arg) {
+    if ($arg === '-h' || $arg === '--help') {
+        echo "Usage: story-accept [--golden=<dir>] [--received=<dir>] [filter]\n";
+        exit(0);
+    }
+
+    if (str_starts_with($arg, '--golden=')) {
+        $goldenDir = substr($arg, 9);
+        continue;
+    }
+
+    if (str_starts_with($arg, '--received=')) {
+        $receivedDir = substr($arg, 11);
+        continue;
+    }
+
+    if (str_starts_with($arg, '-')) {
+        fwrite(STDERR, 'Unknown option: ' . $arg . "\n");
+        exit(1);
+    }
+
+    $filter = $arg;
+}
+
+$accepted = (new GoldenFiles($goldenDir, $receivedDir))->accept($filter);
+if ($accepted === []) {
+    if ($filter !== null && $filter !== '') {
+        fwrite(STDERR, 'No received story goldens matched "' . $filter . "\".\n");
+        exit(1);
+    }
+
+    echo "No received story goldens to accept.\n";
+    exit(0);
+}
+
+foreach ($accepted as $file) {
+    echo 'Accepted: ' . $goldenDir . '/' . $file . "\n";
+}

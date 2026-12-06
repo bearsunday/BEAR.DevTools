@@ -210,27 +210,21 @@ or `<input>` written as text inside `<script>`, `<textarea>` or `<template>` is 
 
 ### Story Testing
 
-`AbstractStoryTest` runs URI-driven `#link=` stories once against `resource()` and verifies the final status code, path, dot-notation body keys, and (when enabled) the rendered semantic log tree against tracked golden `.stree.txt` snapshots.
+`AbstractStoryTest` runs URI-driven `#link=` stories once against `resource()` and verifies the final status code, path, dot-notation body keys, and — whenever `newResource()` returns a `StoryResource` — the rendered semantic log tree against tracked golden `.stree.txt` snapshots.
 
-`StoryModule` wraps an application module with `DeclaredMethodLinker` and `ResourceObservationModule`, and `StoryResource` executes it in process with an isolated temporary Ray.Di directory:
+`StoryResource` wraps an application module with `DeclaredMethodLinker` and `ResourceObservationModule` and executes it in process with an isolated temporary Ray.Di directory:
 
 ```php
 use BEAR\Dev\Story\AbstractStoryTest;
-use BEAR\Dev\Story\StoryModule;
 use BEAR\Dev\Story\StoryResource;
 use BEAR\Resource\ResourceInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class ResourceStoryTest extends AbstractStoryTest
 {
-    protected function recordsTree(): bool
-    {
-        return true;
-    }
-
     protected function newResource(): ResourceInterface
     {
-        return new StoryResource(new StoryModule($this->appModule(), ['csrfToken']));
+        return new StoryResource($this->appModule(), ['csrfToken']);
     }
 
     /** @return array<string, array{uri: string, code: int, path: string, body: array<string, mixed>}> */
@@ -255,7 +249,7 @@ class ResourceStoryTest extends AbstractStoryTest
 }
 ```
 
-Run the same stories over HTTP by extending the concrete test class, returning `false` from `recordsTree()`, and overriding `newResource()` with `HttpResource`:
+Run the same stories over HTTP by extending the concrete test class and overriding only `newResource()` with `HttpResource`:
 
 ```php
 use BEAR\Dev\Http\HttpResource;
@@ -264,11 +258,6 @@ use BEAR\Resource\ResourceInterface;
 
 final class HttpStoryTest extends ResourceStoryTest
 {
-    protected function recordsTree(): bool
-    {
-        return false;
-    }
-
     protected function newResource(): ResourceInterface
     {
         return new HttpResource(LocalServerHost::for(self::class)->host, __DIR__ . '/index.php', __DIR__ . '/log');
@@ -276,13 +265,11 @@ final class HttpStoryTest extends ResourceStoryTest
 }
 ```
 
-When a golden snapshot is missing or differs, `assertTree()` writes the actual `stree` output to `receivedDir()` (default `var/tmp/story-received/`) and fails without modifying tracked files under `goldenDir()` (default `golden/` next to the test class). Promote reviewed snapshots with `GoldenFiles::accept()`:
+When a golden snapshot is missing or differs, `assertStory()` writes the actual `stree` output under `var/tmp/story-received/` and fails without modifying tracked files under `golden/` next to the test class (override `goldenFiles()` to customize either path). Promote reviewed snapshots with the bundled CLI:
 
-```php
-use BEAR\Dev\Story\GoldenFiles;
-
-$accepted = (new GoldenFiles(__DIR__ . '/tests/Story/golden', __DIR__ . '/var/tmp/story-received'))
-    ->accept($argv[1] ?? null);
+```bash
+vendor/bin/story-accept           # promote all received snapshots
+vendor/bin/story-accept item      # promote matching snapshots only
 ```
 
 ## Requirements

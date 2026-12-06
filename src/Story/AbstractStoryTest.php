@@ -28,9 +28,9 @@ use function sprintf;
  * Write story tests once against resource() (typically in ResourceStoryTest). Another transport test
  * extends that class and overrides newResource() to run the same stories over HTTP or a database.
  *
- * Subclasses that verify semantic log trees override recordsTree() to return true and return a
- * StoryResource from newResource(). When a run differs from its golden file (or has none yet), the
- * actual tree is written under receivedDir() and the test fails without modifying tracked golden files.
+ * When newResource() returns a StoryResource, assertStory() also verifies the rendered semantic log tree
+ * against its golden file. On mismatch or missing golden, the actual tree is written under receivedDir()
+ * and the test fails without modifying tracked golden files.
  */
 abstract class AbstractStoryTest extends TestCase
 {
@@ -50,39 +50,43 @@ abstract class AbstractStoryTest extends TestCase
         $this->resource = null;
     }
 
-    /** Override to return true when this test class verifies golden semantic log trees. */
-    protected function recordsTree(): bool
-    {
-        return false;
-    }
-
-    /** Project root directory; defaults to three levels above `tests/Story/<Test>.php`. */
+    /** Project root directory; walks up from the test file to the nearest composer.json. */
     protected function projectRoot(): string
     {
-        return dirname($this->testFile(), 3);
+        $dir = dirname($this->testFile());
+        while (true) {
+            if (is_file($dir . '/composer.json')) {
+                return $dir;
+            }
+
+            $parent = dirname($dir);
+            if ($parent === $dir) {
+                return dirname($this->testFile(), 3);
+            }
+
+            $dir = $parent;
+        }
     }
 
-    /** Directory holding approved `*.stree.txt` goldens; defaults to `golden/` next to the test class. */
-    protected function goldenDir(): string
+    /** Golden and received snapshot locations; defaults to `golden/` next to the test and `var/tmp/story-received`. */
+    protected function goldenFiles(): GoldenFiles
     {
-        return dirname($this->testFile()) . '/golden';
-    }
-
-    /** Directory receiving actual `*.stree.txt` outputs on mismatch or missing golden. */
-    protected function receivedDir(): string
-    {
-        return $this->projectRoot() . '/var/tmp/story-received';
+        return new GoldenFiles(
+            dirname($this->testFile()) . '/golden',
+            $this->projectRoot() . '/var/tmp/story-received',
+        );
     }
 
     /** @param array<string, mixed> $body */
     protected function assertStory(string $uri, int $code, string $path, array $body = []): void
     {
-        $this->assertEnd($this->resource()->get($uri), $code, $path, $body);
-        if (! $this->recordsTree()) {
+        $resource = $this->resource();
+        $this->assertEnd($resource->get($uri), $code, $path, $body);
+        if (! $resource instanceof StoryResource) {
             return;
         }
 
-        $this->assertTree();
+        $this->assertTree($resource);
     }
 
     /** @param array<string, mixed> $body values the end body holds; a dot in a key reaches into nested arrays/objects */
@@ -104,18 +108,11 @@ abstract class AbstractStoryTest extends TestCase
         }
     }
 
-    protected function assertTree(): void
+    private function assertTree(StoryResource $resource): void
     {
-        $resource = $this->resource;
-        if (! $resource instanceof StoryResource) {
-            $this->fail(
-                'Cannot assert story tree: newResource() must return a StoryResource when recordsTree() is true.',
-            );
-        }
-
         $root = $this->projectRoot();
         $tree = (self::$trees[$root] ??= new StoryTree($root))->render($resource->flushLog());
-        $files = new GoldenFiles($this->goldenDir(), $this->receivedDir());
+        $files = $this->goldenFiles();
         $storyName = $this->storyName();
         $golden = $files->goldenFile($storyName);
         $expected = is_file($golden) ? file_get_contents($golden) : false;
@@ -166,7 +163,7 @@ abstract class AbstractStoryTest extends TestCase
         $file = (new ReflectionClass(static::class))->getFileName();
         if (! is_string($file)) {
             throw new LogicException(
-                'Cannot determine file path for ' . static::class . '; override projectRoot() and goldenDir().',
+                'Cannot determine file path for ' . static::class . '; override projectRoot() and goldenFiles().',
             );
         }
 

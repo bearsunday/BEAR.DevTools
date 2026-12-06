@@ -22,6 +22,8 @@ use const JSON_THROW_ON_ERROR;
 
 /**
  * Pure renderer that formats and stabilizes a flushed LogJson into a snapshot tree.
+ *
+ * @internal
  */
 final class StoryTree
 {

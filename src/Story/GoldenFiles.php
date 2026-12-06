@@ -54,11 +54,13 @@ final class GoldenFiles
         return $slug . '.stree.txt';
     }
 
+    /** @internal */
     public function goldenFile(string $storyName): string
     {
         return $this->goldenDir . '/' . self::fileName($storyName);
     }
 
+    /** @internal */
     public function writeReceived(string $storyName, string $tree): string
     {
         $file = $this->receivedFile($storyName);
@@ -73,6 +75,7 @@ final class GoldenFiles
         return $file;
     }
 
+    /** @internal */
     public function clearReceived(string $storyName): void
     {
         $file = $this->receivedFile($storyName);

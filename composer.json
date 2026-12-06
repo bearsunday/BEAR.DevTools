@@ -35,6 +35,9 @@
             "BEAR\\Dev\\": ["src/"]
         }
     },
+    "bin": [
+        "bin/story-accept"
+    ],
     "autoload-dev": {
         "psr-4": {
             "BEAR\\Dev\\": [

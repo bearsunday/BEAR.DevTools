@@ -14,6 +14,8 @@ use Ray\Di\AbstractModule;
 
 /**
  * Wraps an application module to follow #[Link]-declared methods and record every request into a SemanticLogger.
+ *
+ * @internal
  */
 final class StoryModule extends AbstractModule
 {

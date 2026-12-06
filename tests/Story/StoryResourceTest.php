@@ -26,7 +26,6 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 
 use function bin2hex;
-use function dirname;
 use function file_put_contents;
 use function is_dir;
 use function json_decode;
@@ -73,23 +72,9 @@ final class StoryResourceTest extends AbstractStoryTest
     }
 
     #[Override]
-    protected function projectRoot(): string
+    protected function goldenFiles(): GoldenFiles
     {
-        $packageRoot = dirname(__DIR__, 2);
-
-        return is_dir($packageRoot . '/vendor') ? $packageRoot : dirname(__DIR__, 3);
-    }
-
-    #[Override]
-    protected function goldenDir(): string
-    {
-        return $this->tempDir . '/golden';
-    }
-
-    #[Override]
-    protected function receivedDir(): string
-    {
-        return $this->tempDir . '/received';
+        return new GoldenFiles($this->tempDir . '/golden', $this->tempDir . '/received');
     }
 
     #[Override]
@@ -100,7 +85,7 @@ final class StoryResourceTest extends AbstractStoryTest
         $appModule = (new Module())($meta, 'app');
         $appModule->install(new ResourceObjectModule($meta->getResourceListGenerator()));
         if ($this->useStoryResource) {
-            return new StoryResource(new StoryModule($appModule));
+            return new StoryResource($appModule);
         }
 
         return (new Injector($appModule))->getInstance(ResourceInterface::class);
@@ -183,26 +168,15 @@ final class StoryResourceTest extends AbstractStoryTest
         $this->assertEnd($ro, Code::OK, '/products/detail', ['x' => null]);
     }
 
-    public function testAssertTreeFailsWhenResourceIsNotStoryResource(): void
-    {
-        $this->resource();
-
-        $this->expectException(AssertionFailedError::class);
-        $this->expectExceptionMessage('newResource() must return a StoryResource');
-
-        $this->assertTree();
-    }
-
-    public function testAssertTreeCoversMissingMismatchAndMatchPaths(): void
+    public function testAssertStoryCoversMissingMismatchAndMatchPaths(): void
     {
         $this->useStoryResource = true;
-        $this->resource();
-        $received = $this->receivedDir() . '/' . GoldenFiles::fileName(__FUNCTION__);
-        $golden = $this->goldenDir() . '/' . GoldenFiles::fileName(__FUNCTION__);
+        $received = $this->tempDir . '/received/' . GoldenFiles::fileName(__FUNCTION__);
+        $golden = $this->tempDir . '/golden/' . GoldenFiles::fileName(__FUNCTION__);
 
         // 1. Missing golden -> writes received and fails
         try {
-            $this->assertTree();
+            $this->assertStory('page://self/form', Code::OK, '/form', ['page' => 'form']);
             $this->fail('Expected missing golden failure.');
         } catch (AssertionFailedError $e) {
             $this->assertStringContainsString('No golden file at', $e->getMessage());
@@ -210,10 +184,10 @@ final class StoryResourceTest extends AbstractStoryTest
         }
 
         // 2. Mismatched golden -> overwrites received and fails
-        mkdir($this->goldenDir(), 0777, true);
+        mkdir($this->tempDir . '/golden', 0777, true);
         file_put_contents($golden, "different golden\n");
         try {
-            $this->assertTree();
+            $this->assertStory('page://self/form', Code::OK, '/form', ['page' => 'form']);
             $this->fail('Expected golden mismatch failure.');
         } catch (AssertionFailedError $e) {
             $this->assertStringContainsString('Golden mismatch.', $e->getMessage());
@@ -221,11 +195,11 @@ final class StoryResourceTest extends AbstractStoryTest
         }
 
         // 3. Accept received -> matches golden and clears received
-        $accepted = (new GoldenFiles($this->goldenDir(), $this->receivedDir()))->accept();
+        $accepted = $this->goldenFiles()->accept();
         $this->assertSame([GoldenFiles::fileName(__FUNCTION__)], $accepted);
         file_put_contents($received, "stale received\n");
 
-        $this->assertTree();
+        $this->assertStory('page://self/form', Code::OK, '/form', ['page' => 'form']);
         $this->assertFileDoesNotExist($received);
     }
 
@@ -241,11 +215,11 @@ final class StoryResourceTest extends AbstractStoryTest
         $this->assertSame($logger, $injector->getInstance(SemanticLoggerInterface::class));
     }
 
-    public function testAssertStorySkipsTreeCheckWhenRecordsTreeIsFalse(): void
+    public function testAssertStorySkipsTreeCheckWhenResourceIsNotStoryResource(): void
     {
         $this->useStoryResource = false;
         $this->assertStory('page://self/form', Code::OK, '/form', ['page' => 'form']);
-        $this->assertDirectoryDoesNotExist($this->receivedDir());
+        $this->assertDirectoryDoesNotExist($this->tempDir . '/received');
     }
 
     private function makeRo(mixed $body): ResourceObject

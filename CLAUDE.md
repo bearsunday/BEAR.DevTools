@@ -86,11 +86,11 @@ src/
 │   ├── AbstractWorkflowTest.php
 │   └── Exception/           # HalLinkNotFoundException, HttpRequestException
 ├── Story/          # URI-driven link story testing and golden semantic log snapshots
-│   ├── AbstractStoryTest.php # Base test class with assertStory(), assertEnd(), and assertTree()
-│   ├── GoldenFiles.php       # Manages golden and received *.stree.txt files (approval workflow)
-│   ├── StoryModule.php       # Wraps an app module with DeclaredMethodLinker and ResourceObservationModule
-│   ├── StoryResource.php     # In-process ResourceInterface with a per-process Ray.Di tmp dir and flushLog()
-│   └── StoryTree.php         # Pure stree renderer and stabilizer for flushed LogJson
+│   ├── AbstractStoryTest.php # Base test class with assertStory() and assertEnd()
+│   ├── GoldenFiles.php       # Manages golden/received *.stree.txt files (accept CLI + fileName())
+│   ├── StoryModule.php       # Wraps an app module with DeclaredMethodLinker and ResourceObservationModule (internal)
+│   ├── StoryResource.php     # In-process ResourceInterface with a per-process Ray.Di tmp dir
+│   └── StoryTree.php         # Pure stree renderer and stabilizer for flushed LogJson (internal)
 ├── DeclaredLinks.php        # The links a #[Link] declares and the requests they make (internal)
 ├── DeclaredMethodLinker.php # Linker a test binds: follows each link with its declared method
 ├── DevInvoker.php  # Development-specific resource invoker
