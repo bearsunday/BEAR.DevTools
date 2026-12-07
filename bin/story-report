@@ -1,0 +1,124 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use BEAR\Dev\Story\Exception\StoryException;
+use BEAR\Dev\Story\Internal\StoryReport;
+
+$autoload = $GLOBALS['_composer_autoload_path']
+    ?? (static function (): string {
+        foreach ([__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'] as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return __DIR__ . '/../vendor/autoload.php';
+    })();
+
+if (! is_string($autoload) || ! is_readable($autoload)) {
+    fwrite(STDERR, "story-report: Composer autoloader not found. Run 'composer install' first.\n");
+    exit(1);
+}
+
+require_once $autoload;
+
+$projectRoot = dirname($autoload, 2);
+$outDir = $projectRoot . '/docs/stories';
+$storiesFile = $projectRoot . '/tests/Story/Stories.php';
+$storiesExplicit = false;
+$goldenDir = $projectRoot . '/tests/Story/golden';
+$httpLogDir = $projectRoot . '/tests/Http/log/http';
+$htmlLogDir = $projectRoot . '/tests/Http/log/html';
+$alpsUrl = null;
+/** @var list<string> $methods */
+$methods = [];
+
+foreach (array_slice($argv, 1) as $arg) {
+    if ($arg === '-h' || $arg === '--help') {
+        echo <<<'HELP'
+Usage: story-report [options]
+
+Generate Markdown story reports (index.md + <slug>.md) combining Stories metadata,
+approved Semantic Log snapshots (*.stree.txt), and per-story HTTP logs (*.log).
+
+Options:
+  --out=<dir>              Output directory (default: <projectRoot>/docs/stories)
+  --stories=<file>         Stories DataProvider PHP file (default: <projectRoot>/tests/Story/Stories.php if present)
+  --method=<name[,name]>   Public static provider method(s) to load from --stories (default: all)
+  --golden=<dir>           Approved Semantic Log (*.stree.txt) directory (default: <projectRoot>/tests/Story/golden)
+  --http-log=<dir>         Per-story API HTTP log directory (default: <projectRoot>/tests/Http/log/http)
+  --html-log=<dir>         Per-story HTML HTTP log directory (default: <projectRoot>/tests/Http/log/html)
+  --alps-url=<template>    ALPS diagram URL template with {flow} placeholder
+  -h, --help               Show this help message
+
+Docs: https://bearsunday.github.io/BEAR.DevTools/story-testing
+
+HELP;
+        exit(0);
+    }
+
+    if (str_starts_with($arg, '--out=')) {
+        $outDir = substr($arg, 6);
+        continue;
+    }
+
+    if (str_starts_with($arg, '--stories=')) {
+        $storiesFile = substr($arg, 10);
+        $storiesExplicit = true;
+        continue;
+    }
+
+    if (str_starts_with($arg, '--method=')) {
+        foreach (explode(',', substr($arg, 9)) as $name) {
+            $trimmed = trim($name);
+            if ($trimmed !== '') {
+                $methods[] = $trimmed;
+            }
+        }
+
+        continue;
+    }
+
+    if (str_starts_with($arg, '--golden=')) {
+        $goldenDir = substr($arg, 9);
+        continue;
+    }
+
+    if (str_starts_with($arg, '--http-log=')) {
+        $httpLogDir = substr($arg, 11);
+        continue;
+    }
+
+    if (str_starts_with($arg, '--html-log=')) {
+        $htmlLogDir = substr($arg, 11);
+        continue;
+    }
+
+    if (str_starts_with($arg, '--alps-url=')) {
+        $alpsUrl = substr($arg, 11);
+        continue;
+    }
+
+    fwrite(STDERR, 'Unknown option: ' . $arg . "\n");
+    exit(1);
+}
+
+if ($alpsUrl !== null && ! str_contains($alpsUrl, '{flow}')) {
+    fwrite(STDERR, "story-report: --alps-url must contain {flow} placeholder.\n");
+    exit(1);
+}
+
+$resolvedStories = $storiesExplicit || is_file($storiesFile) ? $storiesFile : null;
+$report = new StoryReport($goldenDir, $httpLogDir, $htmlLogDir, $alpsUrl);
+
+try {
+    $generated = $report->generate($outDir, $resolvedStories, $methods);
+} catch (StoryException $e) {
+    fwrite(STDERR, 'story-report: ' . $e->getMessage() . "\n");
+    exit(1);
+}
+
+$count = count($generated);
+echo sprintf("Generated %d %s in %s\n", $count, $count === 1 ? 'file' : 'files', rtrim($outDir, '/\\'));

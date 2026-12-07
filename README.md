@@ -1,10 +1,14 @@
 # BEAR.DevTools
 
-Development tools and utilities for BEAR.Sunday framework applications.
+Development tools and utilities for BEAR.Sunday framework applications: URI-driven story testing with living Markdown reports, an HTTP resource client, and the Halo visual resource inspector.
 
 [![Latest Stable Version](https://poser.pugx.org/bear/devtools/v/stable)](https://packagist.org/packages/bear/devtools)
 [![Total Downloads](https://poser.pugx.org/bear/devtools/downloads)](https://packagist.org/packages/bear/devtools)
 [![License](https://poser.pugx.org/bear/devtools/license)](https://packagist.org/packages/bear/devtools)
+
+- [Documentation](https://bearsunday.github.io/BEAR.DevTools/)
+- [Story Testing Guide](https://bearsunday.github.io/BEAR.DevTools/story-testing)
+- [Live Sample Story Report](https://bearsunday.github.io/BEAR.DevTools/stories/)
 
 ## Installation
 
@@ -13,6 +17,132 @@ composer require --dev bear/devtools
 ```
 
 ## Features
+
+### Story Testing
+
+`AbstractStoryTest` runs URI-driven `#link=` stories once and executes the same definition across three layers:
+
+1. **In-process (`StoryResource`)** — follows `#[Link]`-declared methods via `DeclaredMethodLinker`, records every step with `ResourceObservationModule`, and compares the rendered `Semantic Log` (`stree`) against tracked golden `.stree.txt` snapshots.
+2. **API HTTP (`HttpResource::create()`)** — runs the same stories against a local PHP server over HAL `_links` or `Link` headers and captures per-story HTTP logs.
+3. **HTML HTTP (`HttpResource::create()`)** — follows rendered HTML anchors (`<a rel>`) and forms (`<form rel>`) with cookies and hidden inputs preserved across the chain.
+
+Define stories once in `tests/Story/Stories.php` (specify ALPS flow tag IDs rather than hardcoded URLs):
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace MyVendor\MyProject\Story;
+
+final class Stories
+{
+    /** @return array<string, array{uri: string, code: int, path: string, body: array<string, mixed>, description?: string, flow?: string|list<string>}> */
+    public static function followable(): array
+    {
+        return [
+            'guest adds a product to the cart' => [
+                'uri' => 'page://self/#link=self:goProductList?nameKeyword=coffee,self:goProduct?productCode=bean-001,self:doAddCartItem?quantity=1',
+                'code' => 200,
+                'path' => '/cart',
+                'body' => ['itemCount' => 1],
+                'description' => 'Searches for a product, opens its detail page, and adds it to the cart.',
+                'flow' => 'flow-customer-purchase',
+            ],
+        ];
+    }
+}
+```
+
+Run the same `Stories.php` across all three layers using the ready-to-copy templates under [`template/tests/Story/`](template/tests/Story/) — [`ResourceStoryTest.php`](template/tests/Story/ResourceStoryTest.php) (`StoryResource`), [`HttpStoryTest.php`](template/tests/Story/HttpStoryTest.php) (`HttpResource` over HAL/JSON), and [`HtmlStoryTest.php`](template/tests/Story/HtmlStoryTest.php) (`HttpResource` over rendered HTML). See the [Story Testing Guide](https://bearsunday.github.io/BEAR.DevTools/story-testing) for setup, redaction, and hooks.
+
+#### Approval Snapshots & Story Reports
+
+When a golden snapshot is missing or differs, `assertStory()` writes the received `stree` output under `var/tmp/story-received/` and fails without mutating tracked files under `tests/Story/golden/`. Use the bundled CLIs to promote reviewed snapshots and generate a Markdown report (`docs/stories/index.md` + `<slug>.md`):
+
+```bash
+vendor/bin/story-accept           # promote all received snapshots
+vendor/bin/story-accept cart      # promote matching snapshots only
+
+vendor/bin/story-report \
+  --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title'
+```
+
+See the [Story Testing guide](https://bearsunday.github.io/BEAR.DevTools/story-testing) and the [live sample report](https://bearsunday.github.io/BEAR.DevTools/stories/) for full details on options, HTML stories, redaction, and GitHub Pages publishing.
+
+---
+
+### HttpResource Client - HTTP Testing Utility
+
+`HttpResource` starts a built-in PHP server and provides an HTTP client interface for testing BEAR.Sunday applications. Use `HttpResource::create($index, $logPath, $headers)` to allocate a free loopback port automatically and avoid fixed port conflicts.
+
+**Features:**
+- Automatic local server startup on a free loopback port
+- HTTP request/response logging (to STDERR, a single file, or per-test files)
+- Full HTTP method support (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) and multipart uploads
+- HAL link following with `href()` and `#link=` URI chains across HAL, HTML, and `Link` headers
+- Browser-like cookie persistence across requests within one `HttpResource`
+
+```php
+use BEAR\Dev\Http\HttpResource;
+use Koriym\FileUpload\FileUpload;
+
+// Start the built-in server on an automatically allocated loopback port.
+// The second argument is the log destination and is optional
+// (defaults to 'php://stderr'):
+//   - 'php://stderr'       : write logs to STDERR (default)
+//   - '/path/to/file.log'  : write every request to a single file
+//   - '/path/to/log'       : a directory; one '<test-name>.log' per test method
+$resource = HttpResource::create('/path/to/public/index.php', __DIR__ . '/log');
+
+// Make HTTP requests
+$ro = $resource->get('/users');
+assert($ro->code === 200);
+
+$ro = $resource->post('/users', ['name' => 'John', 'email' => 'john@example.com']);
+assert($ro->code === 201);
+
+// A query that carries a Koriym\FileUpload\FileUpload is sent as multipart/form-data
+$ro = $resource->post('/avatar', ['image' => FileUpload::fromFile(__DIR__ . '/avatar.png')]);
+```
+
+Pass default headers sent with every request as the third argument (or use `new HttpResource('127.0.0.1:8080', ...)` when you explicitly need a fixed host/port):
+
+```php
+$resource = HttpResource::create(
+    '/path/to/public/index.php',
+    __DIR__ . '/log',
+    ['Sec-Fetch-Site' => 'same-origin'],
+);
+```
+
+#### Following HAL links
+
+`href()` follows a HAL `_links` relation from a response with a `GET` request:
+
+```php
+$index = $resource->get('/');
+// {"_links": {"next": {"href": "/users"}}}
+
+$users = $resource->href('next', [], $index);
+assert($users->code === 200);
+```
+
+A `HalLinkNotFoundException` is thrown when the relation or its `href` is missing.
+
+#### HTTP Access Log
+
+Each request is logged with its equivalent `curl` command followed by the raw HTTP response:
+
+```text
+curl -s -i 'http://127.0.0.1:8080/users'
+
+HTTP/1.1 200 OK
+Content-Type: application/hal+json
+...
+```
+
+---
 
 ### Halo Module - Resource Development Inspector
 
@@ -40,85 +170,18 @@ class DevModule extends AbstractModule
 }
 ```
 
-### HttpResource Client - HTTP Testing Utility
+---
 
-`HttpResource` starts a built-in PHP server and provides an HTTP client interface for testing your BEAR.Sunday applications. Use `HttpResource::create($index, $logPath)` to allocate a free loopback port automatically and avoid fixed port conflicts.
+### Workflow Testing (`AbstractWorkflowTest`)
 
-**Features:**
-- Automatic local server startup
-- HTTP request logging (to STDERR, a single file, or per-test files)
-- Full HTTP method support (GET, POST, PUT, PATCH, DELETE)
-- HAL link following with `href()`
-- Cookies kept across the requests of one `HttpResource`, as a browser keeps them
-- Request/response capture for testing workflows
-
-```php
-use BEAR\Dev\Http\HttpResource;
-use Koriym\FileUpload\FileUpload;
-
-// Start the built-in server and create an HTTP client.
-// The third argument is the log destination and is optional
-// (defaults to 'php://stderr'):
-//   - 'php://stderr'       : write logs to STDERR (default)
-//   - '/path/to/file.log'  : write every request to a single file
-//   - '/path/to/log'       : a directory; one '<test-name>.log' per test method
-$resource = new HttpResource('127.0.0.1:8080', '/path/to/public/index.php', __DIR__ . '/log');
-
-// Make HTTP requests
-$ro = $resource->get('/users');
-assert($ro->code === 200);
-
-$ro = $resource->post('/users', ['name' => 'John', 'email' => 'john@example.com']);
-assert($ro->code === 201);
-
-// A query that carries a Koriym\FileUpload\FileUpload is sent as multipart/form-data
-$ro = $resource->post('/avatar', ['image' => FileUpload::fromFile(__DIR__ . '/avatar.png')]);
-```
-
-The fourth argument holds headers sent with every request:
-
-```php
-$resource = new HttpResource('127.0.0.1:8080', '/path/to/public/index.php', __DIR__ . '/log', ['Sec-Fetch-Site' => 'same-origin']);
-```
-
-#### Following HAL links
-
-`href()` follows a HAL `_links` relation from a response with a `GET` request:
-
-```php
-$index = $resource->get('/');
-// {"_links": {"next": {"href": "/users"}}}
-
-$users = $resource->href('next', [], $index);
-assert($users->code === 200);
-```
-
-A `HalLinkNotFoundException` is thrown when the relation or its `href` is missing.
-
-#### HTTP Access Log
-
-Each request is logged with its equivalent `curl` command followed by the raw response:
-
-```bash
-curl -s -i 'http://127.0.0.1:8080/users'
-
-HTTP/1.1 200 OK
-Content-Type: application/hal+json
-...
-```
-
-### Workflow Testing
-
-`AbstractWorkflowTest` is the base contract for rel-driven workflow tests. Write
-the workflow once against `ResourceInterface`, then run the same scenario over
-HTTP by extending the concrete workflow test and overriding only `newResource()`
-with `HttpResource`.
+For step-by-step rel-driven tests without golden snapshots, `AbstractWorkflowTest` provides the lower-level contract. Write the workflow once against `ResourceInterface`, then extend it and override only `newResource()` with `HttpResource::create()`.
 
 ```php
 use BEAR\Dev\Http\AbstractWorkflowTest;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use MyVendor\MyProject\Injector;
+use PHPUnit\Framework\Attributes\Depends;
 
 use function assert;
 
@@ -140,7 +203,7 @@ class WorkflowTest extends AbstractWorkflowTest
         return $index;
     }
 
-    /** @depends testIndex */
+    #[Depends('testIndex')]
     public function testNext(ResourceObject $response): ResourceObject
     {
         return $this->follow($response, 'next');
@@ -157,14 +220,14 @@ class WorkflowTest extends Workflow
 {
     protected function newResource(): ResourceInterface
     {
-        return new HttpResource('127.0.0.1:8088', __DIR__ . '/index.php', __DIR__ . '/log');
+        return HttpResource::create(__DIR__ . '/index.php', __DIR__ . '/log');
     }
 }
 ```
 
-A request URI can carry the links to follow in a `#link=` fragment, as bear/resource reads it. The resource client
-follows every link with GET; a test that steps through a workflow follows each link with the method its `#[Link]`
-declares, and the `Location` of a 303 or a 201, by binding `DeclaredMethodLinker`:
+#### `#link=` Fragment Resolution & HTML Affordances
+
+A request URI can carry the links to follow in a `#link=` fragment, as `bear/resource` reads it. By default, the resource client follows every link with `GET`; binding `DeclaredMethodLinker` follows each link with the method its `#[Link]` declares, plus the `Location` of a `303` or `201`:
 
 ```php
 use BEAR\Dev\DeclaredMethodLinker;
@@ -173,8 +236,7 @@ use BEAR\Resource\LinkerInterface;
 $this->bind(LinkerInterface::class)->to(DeclaredMethodLinker::class); // in the test context module
 ```
 
-HTTP does not send a fragment, so `HttpResource` follows the links itself in the same way, and the same test runs in
-process and over HTTP:
+HTTP does not send a fragment, so `HttpResource` follows the links itself in the same way, allowing the same test to run in process and over HTTP:
 
 ```php
 public function testCreateAndUpdate(): void
@@ -186,107 +248,27 @@ public function testCreateAndUpdate(): void
 }
 ```
 
-`DeclaredMethodLinker` also follows the links of an `#[Embed]` src, so bind it only where a link that is not GET may run.
-A `new:` link adds its result to the body; over HTTP the view stays the server's response.
+`DeclaredMethodLinker` also follows the links of an `#[Embed]` src, so bind it only where a link that is not `GET` may run. A `new:` link adds its result to the body; over HTTP the view stays the server's response.
 
-`HttpResource` finds a rel and its method in the HAL `_links`, then in the HTML, then in the `Link` header (its `method`
-parameter). In the HTML, an `<a>`, `<area>` or `<link>` is a GET, and a `<form>` is a POST when its `method` is `post`
-and a GET otherwise, as a browser submits it: the affordances `HtmlLinkAuditor` checks against the `#[Link]`
-declarations. A form needs an `action`. HTML has no PUT or DELETE, so a `#[Link]` that is not a GET is a POST form; a
-POST that carries `_method`, as a field it sends or in the query of the action, throws `LinkException`, and
-`HtmlLinkAuditor` reports such a form as `method-override`.
+`HttpResource` resolves a rel and its method in HAL `_links`, then in HTML, then in the `Link` header (its `method` parameter):
 
-A form is sent with the hidden inputs inside it and its first submit button, which a browser sends when Enter submits
-it, each with a name and no `disabled` attribute; other controls, such as a text input, are not sent. An image button
-can be that first button; it sends nothing. The request goes to the form's own `action` and `method`: a `formaction`,
-`formmethod` or `formenctype` on the button is not read. A CSRF token the page carries goes with it, and the link query
-is overlaid on the fields; the values are sent as JSON. A control outside the form that names it with a `form`
-attribute is not sent, a control inside it that names another form is sent, and a `disabled` on an enclosing
-`<fieldset>` is ignored, so its controls are sent. A link query fills the query of the href the representation gives,
-not a variable already expanded into its path. Only the path and query of a URI or an href go to the server, so
-`page://self/item` and `//other.example/item` both request `/item`. Cookies are kept across the requests of one
-`HttpResource`. A crawl link is not followed over HTTP. The HTML is scanned for tags without a parser, so a `<button>`
-or `<input>` written as text inside `<script>`, `<textarea>` or `<template>` is read as a control.
-
-### Story Testing
-
-`AbstractStoryTest` runs URI-driven `#link=` stories once against `resource()` and verifies the final status code, path, dot-notation body keys, and — whenever `newResource()` returns a `StoryResource` — the rendered semantic log tree against tracked golden `.stree.txt` snapshots.
-
-`StoryResource` wraps an application module with `DeclaredMethodLinker` and `ResourceObservationModule` and executes it in process with an isolated temporary Ray.Di directory:
-
-```php
-use BEAR\Dev\Story\AbstractStoryTest;
-use BEAR\Dev\Story\StoryResource;
-use BEAR\Resource\ResourceInterface;
-use PHPUnit\Framework\Attributes\DataProvider;
-
-class ResourceStoryTest extends AbstractStoryTest
-{
-    protected function newResource(): ResourceInterface
-    {
-        return StoryResource::create('MyVendor\MyProject', 'app', ['csrfToken']);
-    }
-
-    /** @return array<string, array{uri: string, code: int, path: string, body: array<string, mixed>}> */
-    public static function stories(): array
-    {
-        return [
-            'create and update an item' => [
-                'uri' => 'page://self/form#link=self:doCreate?name=koriym,self:goForm,self:doUpdate?id=3',
-                'code' => 200,
-                'path' => '/item',
-                'body' => ['id' => 3],
-            ],
-        ];
-    }
-
-    /** @param array<string, mixed> $body */
-    #[DataProvider('stories')]
-    public function testStory(string $uri, int $code, string $path, array $body): void
-    {
-        $this->assertStory($uri, $code, $path, $body);
-    }
-}
-```
-
-Run the same stories over HTTP by extending the concrete test class and overriding only `newResource()` with `HttpResource`:
-
-```php
-use BEAR\Dev\Http\HttpResource;
-use BEAR\Resource\ResourceInterface;
-
-final class HttpStoryTest extends ResourceStoryTest
-{
-    protected function newResource(): ResourceInterface
-    {
-        return HttpResource::create(__DIR__ . '/index.php', __DIR__ . '/log');
-    }
-}
-```
-
-Ready-to-copy templates are available under `template/tests/Story/`.
-
-When a golden snapshot is missing or differs, `assertStory()` writes the actual `stree` output under `var/tmp/story-received/` and fails without modifying tracked files under `golden/` next to the test class. Promote reviewed snapshots with the bundled CLI:
-
-```bash
-vendor/bin/story-accept           # promote all received snapshots
-vendor/bin/story-accept item      # promote matching snapshots only
-```
-
-See the [Story Testing & `story-accept` guide](https://bearsunday.github.io/BEAR.DevTools/story-testing) for details on the approval workflow, options, and hooks.
+- **HTML affordances**: `<a>`, `<area>`, and `<link>` are `GET`; `<form>` is `POST` when its `method` is `post` and `GET` otherwise, matching what `HtmlLinkAuditor` checks against `#[Link]` declarations. A form needs an `action`. HTML has no `PUT` or `DELETE`, so a non-`GET` `#[Link]` is a `POST` form; a `POST` carrying `_method` (as a field or action query parameter) throws `LinkException` and is reported by `HtmlLinkAuditor` as `method-override`.
+- **Form submission**: A form is sent with its hidden inputs and first submit button (each with a `name` and without `disabled`); other controls such as text inputs are not sent, and an image button sends nothing. Requests go to the form's `action` and `method` (`formaction`, `formmethod`, `formenctype` on buttons are not read). Any CSRF token on the page goes with it, and the link query is overlaid on the fields as JSON. Controls outside the form referencing it via `form` are not sent; controls inside referencing another form are sent; `disabled` on an enclosing `<fieldset>` is ignored.
+- **URI & parser scope**: A link query fills the query of the representation's `href`, not a variable already expanded into its path. Only the path and query go to the server (`page://self/item` and `//other.example/item` both request `/item`). Cookies persist across the requests of one `HttpResource`, and crawl links are not followed over HTTP. HTML is scanned for tags without a full DOM parser, so `<button>` or `<input>` text inside `<script>`, `<textarea>`, or `<template>` is read as a control.
 
 ## Requirements
 
 - PHP 8.2 or higher
-- ext-curl
-- ext-mbstring
+- `ext-curl`
+- `ext-mbstring`
+- `ext-tokenizer`
 - BEAR.Sunday framework
 
 ## Development
 
 This package includes comprehensive development tools:
 
-- **Code Quality**: PHPStan, Psalm, PHP_CodeSniffer
+- **Code Quality**: PHPStan, Psalm, PHP_CodeSniffer, PHPMD
 - **Testing**: PHPUnit with coverage reporting
 - **Profiling**: XHProf integration (optional)
 

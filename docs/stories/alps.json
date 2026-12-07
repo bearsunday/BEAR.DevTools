@@ -1,0 +1,50 @@
+{
+  "$schema": "https://alps-io.github.io/schemas/alps.json",
+  "alps": {
+    "title": "BEAR.Skeleton Greeting Sample",
+    "doc": {
+      "value": "Minimal ALPS profile for the BEAR.DevTools story-report sample."
+    },
+    "descriptor": [
+      {
+        "id": "greeting",
+        "title": "Greeting message",
+        "type": "semantic"
+      },
+      {
+        "id": "name",
+        "title": "Recipient name",
+        "type": "semantic"
+      },
+      {
+        "id": "Index",
+        "title": "Greeting Page",
+        "type": "semantic",
+        "tag": "flow-greeting",
+        "descriptor": [
+          {
+            "href": "#greeting"
+          },
+          {
+            "href": "#goIndex"
+          }
+        ]
+      },
+      {
+        "id": "goIndex",
+        "title": "Greet by Name",
+        "doc": {
+          "value": "Request a personalized greeting for the given name."
+        },
+        "type": "safe",
+        "rt": "#Index",
+        "tag": "flow-greeting",
+        "descriptor": [
+          {
+            "href": "#name"
+          }
+        ]
+      }
+    ]
+  }
+}

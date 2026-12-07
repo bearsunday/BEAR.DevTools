@@ -105,6 +105,9 @@ cat tests/Http/log/<test-name>.log
 
 # Promote reviewed snapshots into tests/Story/golden/
 vendor/bin/story-accept [filter]
+
+# Generate Markdown story report (docs/stories/index.md + <slug>.md)
+vendor/bin/story-report [--alps-url='https://.../alps.json.html?tag={flow}&tagOnly=1']
 ```
 
 ## Architecture
@@ -118,10 +121,12 @@ vendor/bin/story-accept [filter]
 ### File Structure
 ```
 bin/
-└── story-accept       # CLI to promote received story snapshots into tests/Story/golden/
+├── story-accept       # CLI to promote received story snapshots into tests/Story/golden/
+└── story-report       # CLI to generate Markdown story reports (stree + HTTP/HTML logs + ALPS links)
 docs/
 ├── index.md           # Documentation index
-├── story-testing.md   # Story testing, HTML stories, HTTP wire logs, and story-accept guide
+├── story-testing.md   # Story testing, HTML stories, HTTP logs, story-accept, and story-report guide
+└── stories/           # Live sample story report generated from template/tests/Story/
 └── llms.txt           # AI/LLM documentation
 src/
 ├── Halo/              # Visual debugging interface (HaloModule, HaloRenderer, TemplateLocator)

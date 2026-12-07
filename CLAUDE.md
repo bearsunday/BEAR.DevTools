@@ -86,13 +86,18 @@ src/
 │   ├── AbstractWorkflowTest.php
 │   └── Exception/           # HalLinkNotFoundException, HttpRequestException, LocalServerHostException
 ├── Story/          # URI-driven link story testing and golden semantic log snapshots
-│   ├── AbstractStoryTest.php  # Base test class with assertStory() and assertEnd()
+│   ├── AbstractStoryTest.php  # Base test class with assertStory(), assertEnd(), and storyLog()
 │   ├── StoryResource.php      # In-process ResourceInterface with a per-process Ray.Di tmp dir
 │   ├── Exception/             # InvalidStoryNameException, StoryException
 │   └── Internal/
-│       ├── GoldenFiles.php    # Manages golden/received *.stree.txt files (internal)
-│       ├── StoryModule.php    # Wraps an app module with DeclaredMethodLinker and ResourceObservationModule (internal)
-│       └── StoryTree.php      # Pure stree renderer and stabilizer for flushed LogJson (internal)
+│       ├── DeclaredClasses.php    # Extracts declared class names from a PHP file via tokenizer (internal)
+│       ├── GoldenFiles.php        # Manages golden/received *.stree.txt files and log slugs (internal)
+│       ├── StoryIndexRenderer.php # Renders docs/stories/index.md (internal)
+│       ├── StoryLoader.php        # Loads Stories.php DataProvider metadata for story-report (internal)
+│       ├── StoryModule.php        # Wraps an app module with DeclaredMethodLinker and ResourceObservationModule (internal)
+│       ├── StoryPageRenderer.php  # Renders per-story <slug>.md pages (internal)
+│       ├── StoryReport.php        # Orchestrates docs/stories/index.md + <slug>.md generation (internal)
+│       └── StoryTree.php          # Pure stree renderer and stabilizer for flushed LogJson (internal)
 ├── DeclaredLinks.php        # The links a #[Link] declares and the requests they make (internal)
 ├── DeclaredMethodLinker.php # Linker a test binds: follows each link with its declared method
 ├── DevInvoker.php  # Development-specific resource invoker

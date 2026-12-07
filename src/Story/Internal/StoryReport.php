@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+namespace BEAR\Dev\Story\Internal;
+
+use BEAR\Dev\Story\Exception\StoryException;
+
+use function array_values;
+use function file_get_contents;
+use function file_put_contents;
+use function is_dir;
+use function is_file;
+use function is_string;
+use function mkdir;
+use function rtrim;
+use function sprintf;
+use function trim;
+
+/**
+ * @psalm-import-type LoadedStory from StoryLoader
+ * @psalm-type ReportEntry = array{
+ *     title: string,
+ *     slug: string,
+ *     uri: string|null,
+ *     code: int|null,
+ *     path: string|null,
+ *     description: string,
+ *     flows: list<string>,
+ *     stree: string|null,
+ *     httpLog: string|null,
+ *     htmlLog: string|null
+ * }
+ * @internal
+ */
+final class StoryReport
+{
+    private readonly string $goldenDir;
+    private readonly string $httpLogDir;
+    private readonly string $htmlLogDir;
+    private readonly StoryIndexRenderer $indexRenderer;
+    private readonly StoryPageRenderer $pageRenderer;
+
+    public function __construct(
+        string $goldenDir,
+        string $httpLogDir,
+        string $htmlLogDir,
+        string|null $alpsUrlTemplate = null,
+    ) {
+        $this->goldenDir = rtrim($goldenDir, '/\\');
+        $this->httpLogDir = rtrim($httpLogDir, '/\\');
+        $this->htmlLogDir = rtrim($htmlLogDir, '/\\');
+        $this->indexRenderer = new StoryIndexRenderer($alpsUrlTemplate);
+        $this->pageRenderer = new StoryPageRenderer($alpsUrlTemplate);
+    }
+
+    /**
+     * @param list<string> $methods Optional public static provider method names to load from $storiesFile
+     *
+     * @return list<string> generated markdown file basenames
+     */
+    public function generate(string $outDir, string|null $storiesFile = null, array $methods = []): array
+    {
+        $entries = $this->collectEntries($storiesFile, $methods);
+        $this->assertNoReservedSlugs($entries);
+
+        $target = rtrim($outDir, '/\\');
+        if (! is_dir($target) && ! mkdir($target, 0777, true) && ! is_dir($target)) {
+            throw new StoryException(sprintf('Failed to create report directory %s.', $target));
+        }
+
+        $generated = ['index.md'];
+        $this->writeFile($target . '/index.md', $this->indexRenderer->render($entries));
+        foreach ($entries as $entry) {
+            $file = $entry['slug'] . '.md';
+            $this->writeFile($target . '/' . $file, $this->pageRenderer->render($entry));
+            $generated[] = $file;
+        }
+
+        return $generated;
+    }
+
+    /**
+     * @param list<string> $methods
+     *
+     * @return list<ReportEntry>
+     */
+    private function collectEntries(string|null $storiesFile, array $methods): array
+    {
+        $loaded = $storiesFile !== null ? StoryLoader::load($storiesFile, $methods) : [];
+        $entries = [];
+        foreach ($loaded as $slug => $story) {
+            $entries[$slug] = $this->buildEntry(
+                $story['title'],
+                $slug,
+                $story['uri'],
+                $story['code'],
+                $story['path'],
+                $story['description'],
+                $story['flows'],
+            );
+        }
+
+        foreach (GoldenFiles::goldenSlugs($this->goldenDir) as $slug) {
+            if (isset($entries[$slug])) {
+                continue;
+            }
+
+            $entries[$slug] = $this->buildEntry($slug, $slug, null, null, null, '', []);
+        }
+
+        return array_values($entries);
+    }
+
+    /** @param list<ReportEntry> $entries */
+    private function assertNoReservedSlugs(array $entries): void
+    {
+        foreach ($entries as $entry) {
+            if ($entry['slug'] === 'index') {
+                throw new StoryException(sprintf('Story "%s" resolves to reserved slug "index", which collides with index.md.', $entry['title']));
+            }
+        }
+    }
+
+    /**
+     * @param list<string> $flows
+     *
+     * @return ReportEntry
+     */
+    private function buildEntry(
+        string $title,
+        string $slug,
+        string|null $uri,
+        int|null $code,
+        string|null $path,
+        string $description,
+        array $flows,
+    ): array {
+        return [
+            'title' => $title,
+            'slug' => $slug,
+            'uri' => $uri,
+            'code' => $code,
+            'path' => $path,
+            'description' => $description,
+            'flows' => $flows,
+            'stree' => $this->readOptional($this->goldenDir . '/' . $slug . '.stree.txt'),
+            'httpLog' => $this->readOptional($this->httpLogDir . '/' . $slug . '.log'),
+            'htmlLog' => $this->readOptional($this->htmlLogDir . '/' . $slug . '.log'),
+        ];
+    }
+
+    private function readOptional(string $file): string|null
+    {
+        $content = is_file($file) ? file_get_contents($file) : false;
+
+        return is_string($content) && trim($content) !== '' ? $content : null;
+    }
+
+    private function writeFile(string $path, string $content): void
+    {
+        if (file_put_contents($path, $content) === false) {
+            throw new StoryException(sprintf('Failed to write report file %s.', $path));
+        }
+    }
+}

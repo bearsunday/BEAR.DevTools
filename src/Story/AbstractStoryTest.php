@@ -43,6 +43,12 @@ abstract class AbstractStoryTest extends TestCase
         $this->resource = null;
     }
 
+    /** Per-story log file path `<dir>/<slug>.log` for HttpResource::create(). */
+    protected function storyLog(string $dir): string
+    {
+        return GoldenFiles::logFile($dir, $this->storyName());
+    }
+
     /** Project root directory (nearest composer.json). */
     protected function projectRoot(): string
     {
