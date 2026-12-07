@@ -1,0 +1,6 @@
+<section class="panel">
+    <h2>News</h2>
+    {% for item in news %}
+        <div class="news-line"><span><span class="date">{{ item.date }}</span>{{ item.title }}</span></div>
+    {% endfor %}
+</section>

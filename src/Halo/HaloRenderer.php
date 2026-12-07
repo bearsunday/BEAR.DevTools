@@ -18,6 +18,7 @@ use ReflectionObject;
 use function array_walk_recursive;
 use function assert;
 use function class_exists;
+use function file_get_contents;
 use function highlight_string;
 use function htmlspecialchars;
 use function is_array;
@@ -43,7 +44,6 @@ use const ENT_SUBSTITUTE;
 use const JSON_PRETTY_PRINT;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
-use const PHP_EOL;
 use const PHP_SAPI;
 
 final class HaloRenderer implements RenderInterface
@@ -51,10 +51,10 @@ final class HaloRenderer implements RenderInterface
     private const HALO_KEY = 'halo';
     private const HALO_COOKIE_KEY = '_bear_sunday_disable_halo';
 
-    private const RESOURCE_LABEL = 'label-success';
-    private const BADGE_INTERCEPTORS = '<span class="badge badge-info">Interceptors</span>';
-    private const BADGE_PROFILE = '<span class="badge badge-info">Profile</span>';
+    private const BADGE_INTERCEPTORS = '<span class="halo-badge">Interceptors</span>';
+    private const BADGE_PROFILE = '<span class="halo-badge">Profile</span>';
     private const DIV_WELL = '<div style="padding:10px;">';
+    private const BODY_START_TAG = '/<body\b[^>]*>/i';
 
     public function __construct(
         #[Named('original')]
@@ -107,20 +107,20 @@ final class HaloRenderer implements RenderInterface
 
     private function addJsDevTools(string $body): string
     {
-        if (! str_contains($body, '<head>')) {
+        if (! str_contains($body, '</head>')) {
             return $body;
         }
 
-        $bootstrapCss = '<link href="https://koriym.github.io/BEAR.Package/assets/css/bootstrap.bear.css" rel="stylesheet">' . PHP_EOL .
-            '<link href="https://koriym.github.io/BEAR.Package/assets/css/bear.dev.css" rel="stylesheet">' . PHP_EOL;
-        $bootstrapCss .= str_contains($body, 'glyphicons.css') ? '' : '<link href="https://netdna.bootstrapcdn.com/bootstrap/3.0.0/css/bootstrap-glyphicons.css" rel="stylesheet">' . PHP_EOL;
-        $tabJs = str_contains($body, '/assets/js/bootstrap-tab.js') ? '' : '<script src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/2.3.1/js/bootstrap-tab.js"></script>' . PHP_EOL;
-        $themeCss = '<link href="https://netdna.bootstrapcdn.com/bootswatch/3.0.0/united/bootstrap.min.css" rel="stylesheet">';
+        $css = (string) file_get_contents(__DIR__ . '/halo.css');
+        $js = (string) file_get_contents(__DIR__ . '/halo.js');
         $toolLoad = <<<EOT
 <!-- BEAR.Sunday dev tools -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/1.7.1/jquery.min.js"></script>
-{$bootstrapCss}{$tabJs}{$themeCss}
+<style>
+{$css}</style>
+<script>
+{$js}</script>
 <!-- /BEAR.Sunday dev tools -->
+
 EOT;
 
         return str_replace('</head>', "\n{$toolLoad}</head>", $body);
@@ -128,12 +128,11 @@ EOT;
 
     private function addHalo(string $body, ResourceObject $ro, string $templateFile): string
     {
-        return $this->addResourceMetaInfo($ro, self::RESOURCE_LABEL, $templateFile, $body);
+        return $this->addResourceMetaInfo($ro, $templateFile, $body);
     }
 
     private function addResourceMetaInfo(
         ResourceObject $ro,
-        string $labelColor,
         string $templateFile,
         string $body
     ): string {
@@ -168,52 +167,46 @@ EOT;
         );
         $resourceBodyHtml = highlight_string($resourceBody, true);
         $info = $this->getResourceInfo($ro);
-        $editTemplate = $templateFile ? <<<EOT
-<a href="{$templateLink}"><span class="glyphicon glyphicon-file"
-        rel="tooltip" title="Edit {$templateTitle}"></span></a>
-EOT : '<span style="color: lightgray" class="glyphicon glyphicon-file"></span>';
+        $editTemplate = $templateFile ?
+            "<a href=\"{$templateLink}\" title=\"Edit {$templateTitle}\">Template</a>" :
+            '<span class="halo-disabled">Template</span>';
         $result = <<<EOT
 <!-- resource:{$resourceName} -->
 <div class="bearsunday">
-<div class="toolbar">
-    <span class="label {$labelColor}">{$resourceName}</span>
-    <a data-toggle="tab" href="#{$resourceKey}_body" class="home"><span class="glyphicon glyphicon-home"
-    rel="tooltip" title="Home"></span></a>
-    <a data-toggle="tab" href="#{$resourceKey}_var"><span class="glyphicon glyphicon-zoom-in" rel="tooltip"
-    title="Status"></span></a>
-    <a data-toggle="tab" href="#{$resourceKey}_html"><span class="glyphicon glyphicon-font" rel="tooltip"
-    title="View"></span></a>
-    <a data-toggle="tab" href="#{$resourceKey}_info"><span class="glyphicon glyphicon-info-sign" rel="tooltip"
-    title="Info"></span></a>
-    <span class="edit">
-        <a href="{$codeLink}"><span class="glyphicon glyphicon-edit"
-        rel="tooltip" title="Edit {$codeTitle}"></span></a>
+<div class="halo-toolbar">
+    <span class="halo-uri">{$resourceName}</span>
+    <a data-halo-tab href="#{$resourceKey}_body" class="halo-tab-active">Body</a>
+    <a data-halo-tab href="#{$resourceKey}_var">State</a>
+    <a data-halo-tab href="#{$resourceKey}_html">View</a>
+    <a data-halo-tab href="#{$resourceKey}_info">Info</a>
+    <span class="halo-edit">
+        <a href="{$codeLink}" title="Edit {$codeTitle}">Code</a>
         {$editTemplate}
     </span>
 </div>
 
-<div class="tab-content frame">
-    <div id="{$resourceKey}_body" class="tab-pane fade active in">
+<div class="halo-frame">
+    <div id="{$resourceKey}_body" class="halo-pane halo-pane-active">
     <!-- resource_body_start -->
 EOT;
-        $result = str_contains($body, '<body>') ? str_replace('<body>', '<body>' . $result, $body) : $result . $body;
+        $result = $this->insertAfterBodyTag($body, $result);
         $label = <<<EOT
 <!-- resource_body_end -->
 <!-- /resource:'{$resourceName}' -->
 <!-- resource_tab_start -->
     </div>
-    <div id="{$resourceKey}_var" class="tab-pane">
-        <div class="tab-wrap">
-            <span class="badge badge-info">State</span><br>{$var}
+    <div id="{$resourceKey}_var" class="halo-pane">
+        <div class="halo-tab-wrap">
+            <span class="halo-badge">State</span>{$var}
         </div>
     </div>
-    <div id="{$resourceKey}_html" class="tab-pane">
-        <div class="tab-wrap">
-            <span class="badge badge-info">View</span><br>{$resourceBodyHtml}
+    <div id="{$resourceKey}_html" class="halo-pane">
+        <div class="halo-tab-wrap">
+            <span class="halo-badge">View</span>{$resourceBodyHtml}
         </div>
     </div>
-    <div id="{$resourceKey}_info" class="tab-pane">
-        <div class="tab-wrap">{$info}</div>
+    <div id="{$resourceKey}_info" class="halo-pane">
+        <div class="halo-tab-wrap">{$info}</div>
     </div>
 </div>
 </div>
@@ -221,6 +214,20 @@ EOT;
 EOT;
 
         return $result . $label;
+    }
+
+    private function insertAfterBodyTag(string $body, string $halo): string
+    {
+        $count = 0;
+        $view = preg_replace_callback(
+            self::BODY_START_TAG,
+            static fn (array $match): string => $match[0] . $halo,
+            $body,
+            1,
+            $count,
+        );
+
+        return $count === 1 ? (string) $view : $halo . $body;
     }
 
     private function getStatus(mixed $body): string
@@ -310,8 +317,8 @@ EOT;
             number_format((float) $ro->headers[DevInvoker::HEADER_MEMORY_USAGE]) : 0;
 
         $html .= <<<EOT
-    <li><span class="glyphicon glyphicon-time"></span>  {$time} sec</li>
-    <li><span class="glyphicon glyphicon-signal"></span> {$memory} bytes</li>
+    <li>Time: {$time} sec</li>
+    <li>Memory: {$memory} bytes</li>
 EOT;
         // profile id
         if (isset($ro->headers[DevInvoker::HEADER_PROFILE_ID])) {

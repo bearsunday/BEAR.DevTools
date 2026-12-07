@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0.html),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Halo puts its frame right after a `<body>` tag that has attributes, such as `<body class="...">`.
+- `HaloModule` accepts a module that is already built, such as `new HaloModule(new AppModule())`.
+- Halo no longer loads Bootstrap, jQuery or glyphicons from a CDN; its own inline CSS styles only the Halo frame and toolbar, so the page keeps its own styles.
+
 ## [1.6.1] - 2026-12-01
 
 ### Fixed

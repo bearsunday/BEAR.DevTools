@@ -4,10 +4,21 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Halo;
 
+use BEAR\AppMeta\AbstractAppMeta;
+use BEAR\AppMeta\Meta;
+use BEAR\Resource\NullRenderer;
+use BEAR\Resource\RenderInterface;
 use BEAR\Resource\ResourceInterface;
 use MyVendor\MyProject\Injector;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Ray\Di\AbstractModule;
+use Ray\Di\Injector as RayInjector;
+
+use function dirname;
+use function is_dir;
+use function mkdir;
+use function strpos;
 
 class HaloModuleTest extends TestCase
 {
@@ -43,5 +54,40 @@ class HaloModuleTest extends TestCase
         $view = (string) $ro;
         $this->assertStringContainsString('<!-- resource:page://self/', $view);
         $this->assertStringContainsString('<!-- resource_tab_end -->', $view);
+    }
+
+    public function testEmbeddedResourcesAreFramedInsideThePage(): void
+    {
+        $tmpDir = dirname(__DIR__) . '/Fake/app/var/tmp/dev-twig-app';
+        // TwigModule creates its cache directory but not the parent
+        is_dir($tmpDir) || mkdir($tmpDir, 0777, true);
+        $_GET['halo'] = '1';
+        $resource = Injector::getInstance('dev-twig-app')->getInstance(ResourceInterface::class);
+        $view = (string) $resource->get('page://self/shop');
+
+        $pageStart = strpos($view, '<body class="shop"><!-- resource:page://self/shop -->');
+        $pageEnd = strpos($view, "<!-- /resource:'page://self/shop' -->");
+        $this->assertIsInt($pageStart);
+        $this->assertIsInt($pageEnd);
+        foreach (['app://self/products', 'app://self/cart', 'app://self/news'] as $uri) {
+            $appStart = strpos($view, "<!-- resource:{$uri} -->");
+            $this->assertIsInt($appStart, $uri);
+            $this->assertGreaterThan($pageStart, $appStart, $uri);
+            $this->assertLessThan($pageEnd, $appStart, $uri);
+        }
+    }
+
+    public function testHaloModuleWrapsBuiltModule(): void
+    {
+        $appModule = new class extends AbstractModule {
+            protected function configure(): void
+            {
+                $this->bind(RenderInterface::class)->to(NullRenderer::class);
+                $this->bind(AbstractAppMeta::class)->toInstance(new Meta('MyVendor\\MyProject'));
+            }
+        };
+        $renderer = (new RayInjector(new HaloModule($appModule)))->getInstance(RenderInterface::class);
+
+        $this->assertInstanceOf(HaloRenderer::class, $renderer);
     }
 }

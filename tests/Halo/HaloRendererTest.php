@@ -69,6 +69,26 @@ class HaloRendererTest extends TestCase
         return [$ro, $renderer];
     }
 
+    public function testHaloFollowsBodyTagWithAttributes(): void
+    {
+        $_GET['halo'] = '1';
+        $originalRenderer = new class implements RenderInterface
+        {
+            public function render(ResourceObject $ro): string
+            {
+                return '<!doctype html><html><head lang="en"><title>Shop</title></head><body class="shop"><h1>Shop</h1></body></html>';
+            }
+        };
+        $renderer = new HaloRenderer($originalRenderer, new TemplateLocator(new Meta('MyVendor\MyProject')));
+        $ro = new FakeHalo();
+        $ro->uri = new Uri('page://self/shop');
+        $view = $renderer->render($ro);
+
+        $this->assertStringStartsWith('<!doctype html>', $view);
+        $this->assertStringContainsString('<body class="shop"><!-- resource:page://self/shop -->', $view);
+        $this->assertStringContainsString('<!-- BEAR.Sunday dev tools -->', $view);
+    }
+
     /** @param array{0:ResourceObject, 1:HaloRenderer} $roRenderer */
     #[Depends('testRender')]
     public function testRenderWithHaloBodyString(array $roRenderer): void
@@ -89,6 +109,19 @@ class HaloRendererTest extends TestCase
 
         $this->assertStringContainsString('<!-- BEAR.Sunday dev tools -->', $view);
         $this->assertSame($ro->view, $view);
+    }
+
+    /** @param array{0:ResourceObject, 1:HaloRenderer} $roRenderer */
+    #[Depends('testRender')]
+    public function testDevToolsDoNotLoadStylesheetsOfTheirOwn(array $roRenderer): void
+    {
+        [$ro, $renderer] = $roRenderer;
+        $_GET['halo'] = '1';
+        $view = $renderer->render($ro);
+
+        $this->assertStringContainsString('.halo-toolbar', $view);
+        $this->assertStringNotContainsString('<link', $view);
+        $this->assertStringNotContainsString('<script src=', $view);
     }
 
     /** @param array{0:ResourceObject, 1:HaloRenderer} $roRenderer */
