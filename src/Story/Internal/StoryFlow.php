@@ -16,6 +16,7 @@ use function count;
 use function end;
 use function is_string;
 use function parse_url;
+use function preg_match;
 use function preg_match_all;
 use function reset;
 use function sprintf;
@@ -36,6 +37,7 @@ use const PREG_SET_ORDER;
 final class StoryFlow
 {
     private const TOP_LEVEL_REQUEST = "/^[├└]── resource_request (\S+) '((?:[^']|'\\\\'')+)'/mu";
+    private const ROOT_REQUEST = "/\Aresource_request (\S+) '((?:[^']|'\\\\'')+)'/u";
     private const POSIX_QUOTED_APOSTROPHE = "'\\''";
 
     /** AbstractStoryTest::assertStory() requests the story URI with GET. */
@@ -130,6 +132,11 @@ final class StoryFlow
      */
     private function route(array $entry): array
     {
+        $single = $this->singleRequest($entry['stree']);
+        if ($single !== null) {
+            return ['start' => [], 'middle' => [], 'end' => [$single], 'code' => $entry['code']];
+        }
+
         $requested = $this->streePages($entry['stree']);
         $endPath = $entry['code'] !== null ? $entry['path'] : null;
         if ($entry['uri'] === null && $endPath === null) {
@@ -221,6 +228,20 @@ final class StoryFlow
     }
 
     /**
+     * A story without links logs one request at the root; the requests under it are made by that page.
+     *
+     * @return FlowPage|null
+     */
+    private function singleRequest(string|null $stree): array|null
+    {
+        if ($stree === null || preg_match(self::ROOT_REQUEST, $stree, $match) !== 1) {
+            return null;
+        }
+
+        return $this->page($match[1], $match[2]);
+    }
+
+    /**
      * Consecutive requests to one page make one page that keeps the last request.
      *
      * @return list<FlowPage>
@@ -234,8 +255,7 @@ final class StoryFlow
         preg_match_all(self::TOP_LEVEL_REQUEST, $stree, $matches, PREG_SET_ORDER);
         $pages = [];
         foreach ($matches as [, $method, $quotedUri]) {
-            $uri = str_replace(self::POSIX_QUOTED_APOSTROPHE, "'", $quotedUri);
-            $page = ['path' => $this->uriPath($uri), 'uri' => $uri, 'method' => $method];
+            $page = $this->page($method, $quotedUri);
             if ($this->samePage(end($pages), $page['path']) !== null) {
                 array_pop($pages);
             }
@@ -244,6 +264,14 @@ final class StoryFlow
         }
 
         return $pages;
+    }
+
+    /** @return FlowPage */
+    private function page(string $method, string $quotedUri): array
+    {
+        $uri = str_replace(self::POSIX_QUOTED_APOSTROPHE, "'", $quotedUri);
+
+        return ['path' => $this->uriPath($uri), 'uri' => $uri, 'method' => $method];
     }
 
     private function uriPath(string $uri): string

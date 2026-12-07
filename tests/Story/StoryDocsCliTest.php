@@ -524,7 +524,8 @@ final class StoryDocsCliTest extends TestCase
         $page = (string) file_get_contents($outDir . '/markdown-in-paths.md');
         $this->assertStringContainsString("**Tag**\n\n`f`\n\n**Flow**\n\n", $page);
         $this->assertStringContainsString("/x\\|y `200`\n\n**Story URI**\n\n```text\npage://self/_a_\n```\n", $page);
-        $this->assertStringContainsString(<<<'MD'
+        // A Windows checkout gives the nowdoc CRLF line endings.
+        $this->assertStringContainsString(str_replace("\r\n", "\n", <<<'MD'
             **Flow**
 
             /\_a\_<br>
@@ -534,7 +535,7 @@ final class StoryDocsCliTest extends TestCase
             /a\-\-b\.\.\.c<br>
             /\"q\"\'s\$\$x\$\$\{:y}<br>
             /x\|y `200`
-            MD, $page);
+            MD), $page);
     }
 
     public function testFlowLinksEachPageToItsResourceMethod(): void
@@ -575,6 +576,12 @@ final class StoryDocsCliTest extends TestCase
                         'path' => '/item',
                         'body' => [],
                     ],
+                    'gets one page' => [
+                        'uri' => 'page://self/item?id=1',
+                        'code' => 200,
+                        'path' => '/item',
+                        'body' => [],
+                    ],
                 ];
             }
         }
@@ -584,6 +591,9 @@ final class StoryDocsCliTest extends TestCase
             "link_request get 'page://self/index'\n├── resource_request get 'page://self/index'\n├── resource_request post 'page://self/'\n├── resource_request get 'page://self/nowhere'\n└── resource_request get 'page://self/item?id=1'\n",
         );
         file_put_contents($goldenDir . '/stays-on-index.stree.txt', "link_request get 'page://self/index'\n└── resource_request put 'page://self/index'\n");
+        $plainGet = "resource_request get 'page://self/item?id=1'\n├── resource_request get 'page://self/nowhere'\n└── close resource_response\n";
+        file_put_contents($goldenDir . '/gets-one-page.stree.txt', $plainGet);
+        file_put_contents($goldenDir . '/orphan-get.stree.txt', $plainGet);
 
         $result = $this->runCli([
             '--out=' . $outDir,
@@ -614,6 +624,15 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString(
             sprintf("**Flow**\n\n[/](%sIndex.php#L%d)<br>\n/item `200`\n", $blob, $indexOnGet),
             (string) file_get_contents($outDir . '/not-accepted-yet.md'),
+        );
+        $this->assertStringContainsString('| [gets one page](gets-one-page.md) | /item `200` |', $index);
+        $this->assertStringContainsString(
+            sprintf("**Flow**\n\n[/item](%sItem.php#L%d) `200`\n\n", $blob, $onGet->getStartLine()),
+            (string) file_get_contents($outDir . '/gets-one-page.md'),
+        );
+        $this->assertStringContainsString(
+            sprintf("**Flow**\n\n[/item](%sItem.php#L%d)\n\n", $blob, $onGet->getStartLine()),
+            (string) file_get_contents($outDir . '/orphan-get.md'),
         );
 
         $editor = $this->runCli([
