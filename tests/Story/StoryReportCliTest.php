@@ -20,6 +20,7 @@ use function is_dir;
 use function mkdir;
 use function random_bytes;
 use function rmdir;
+use function str_starts_with;
 use function sys_get_temp_dir;
 use function unlink;
 
@@ -80,7 +81,7 @@ final class StoryReportCliTest extends TestCase
             public static function followable(): array
             {
                 return [
-                    'create and view item' => [
+                    '問い合わせに受付番号が返る' => [
                         'uri' => 'page://self/form#link=self:doCreate',
                         'code' => 200,
                         'path' => '/item',
@@ -90,17 +91,28 @@ final class StoryReportCliTest extends TestCase
                     ],
                 ];
             }
+
+            public static function unfollowable(): array
+            {
+                return [
+                    'missing rel' => [
+                        'uri' => 'page://self/form#link=self:missing',
+                        'exception' => 'LinkRelException',
+                    ],
+                ];
+            }
         }
         PHP);
 
-        file_put_contents($goldenDir . '/create-and-view-item.stree.txt', "link_request get 'page://self/form'\n└── close link_response\n");
+        file_put_contents($goldenDir . '/問い合わせに受付番号が返る.stree.txt', "link_request get 'page://self/form'\n└── close link_response\n");
         file_put_contents($goldenDir . '/orphan-story.stree.txt', "link_request get 'page://self/orphan'\n");
-        file_put_contents($httpLogDir . '/create-and-view-item.log', "curl -s -i 'http://127.0.0.1:50000/form'\n\nHTTP/1.1 200 OK\n");
-        file_put_contents($htmlLogDir . '/create-and-view-item.log', "curl -s -i 'http://127.0.0.1:50001/form'\n\n<html>```fence```</html>\n");
+        file_put_contents($httpLogDir . '/問い合わせに受付番号が返る.log', "curl -s -i 'http://127.0.0.1:50000/form'\n\nHTTP/1.1 200 OK\n");
+        file_put_contents($htmlLogDir . '/問い合わせに受付番号が返る.log', "curl -s -i 'http://127.0.0.1:50001/form'\n\n<html>```fence``` and ~~~~tilde~~~~</html>\n");
 
         $result = $this->runCli([
             '--out=' . $outDir,
             '--stories=' . $storiesFile,
+            '--method=followable',
             '--golden=' . $goldenDir,
             '--http-log=' . $httpLogDir,
             '--html-log=' . $htmlLogDir,
@@ -108,38 +120,118 @@ final class StoryReportCliTest extends TestCase
         ]);
 
         $this->assertSame(0, $result['exit'], $result['output']);
+        $this->assertStringContainsString('Generated 3 files in ' . $outDir, $result['output']);
         $this->assertFileExists($outDir . '/index.md');
-        $this->assertFileExists($outDir . '/create-and-view-item.md');
+        $this->assertFileExists($outDir . '/問い合わせに受付番号が返る.md');
         $this->assertFileExists($outDir . '/orphan-story.md');
 
         $index = (string) file_get_contents($outDir . '/index.md');
-        $this->assertStringContainsString('2 stories (2 stree, 1 HTTP, 1 HTML)', $index);
-        $this->assertStringContainsString('[create and view item](create-and-view-item.md)', $index);
-        $this->assertStringContainsString('`stree` `HTTP` `HTML`', $index);
+        $this->assertStringContainsString('2 stories · 2 flows (2 Semantic, 1 HTTP (API), 1 HTTP (HTML))', $index);
+        $this->assertStringContainsString('- [`flow-create`](#flow-create) (1)', $index);
+        $this->assertStringContainsString('- [Untagged](#untagged) (1)', $index);
+        $this->assertStringContainsString('[ALPS Diagram](https://example.test/alps.json.html?tag=flow-create&tagOnly=1)', $index);
+        $this->assertStringContainsString('[問い合わせに受付番号が返る](問い合わせに受付番号が返る.md)', $index);
         $this->assertStringContainsString('[orphan-story](orphan-story.md)', $index);
 
-        $page = (string) file_get_contents($outDir . '/create-and-view-item.md');
-        $this->assertStringContainsString('# create and view item', $page);
+        $page = (string) file_get_contents($outDir . '/問い合わせに受付番号が返る.md');
+        $this->assertTrue(str_starts_with($page, "# 問い合わせに受付番号が返る\n\n[← Story Report](index.md)\n"));
         $this->assertStringContainsString('Creates an item and views its detail page.', $page);
-        $this->assertStringContainsString('[`flow-create`](https://example.test/alps.json.html?tag=flow-create&tagOnly=1)', $page);
-        $this->assertStringContainsString('[`flow-view`](https://example.test/alps.json.html?tag=flow-view&tagOnly=1)', $page);
-        $this->assertStringContainsString('<details open><summary>Semantic Log (stree)</summary>', $page);
-        $this->assertStringContainsString('<details><summary>HTTP Log</summary>', $page);
+        $this->assertStringContainsString('- **Story URI**: `page://self/form#link=self:doCreate`', $page);
+        $this->assertStringContainsString('- **End state**: `200` `/item`', $page);
+        $this->assertStringContainsString('- **Flow**: [`flow-create`](https://example.test/alps.json.html?tag=flow-create&tagOnly=1), [`flow-view`](https://example.test/alps.json.html?tag=flow-view&tagOnly=1)', $page);
+        $this->assertStringContainsString('<details open markdown="1"><summary>Semantic Log (2 lines)</summary>', $page);
+        $this->assertStringContainsString('<details markdown="1"><summary>HTTP Log (API, 1 request)</summary>', $page);
         $this->assertStringContainsString("curl -s -i 'http://127.0.0.1:50000/form'", $page);
-        $this->assertStringContainsString('<details><summary>HTML Log</summary>', $page);
-        $this->assertStringContainsString('~~~~http', $page);
+        $this->assertStringContainsString('<details markdown="1"><summary>HTTP Log (HTML, 1 request)</summary>', $page);
+        $this->assertStringContainsString("````text\n", $page);
     }
 
-    public function testHelpAndUnknownOptionExitCodes(): void
+    public function testGeneratesFlatIndexWithoutEmptyColumnsWhenNoFlowsExist(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $httpLogDir = $this->tempDir . '/log/http';
+        $htmlLogDir = $this->tempDir . '/log/html';
+        $outDir = $this->tempDir . '/out';
+        mkdir($goldenDir, 0777, true);
+        mkdir($httpLogDir, 0777, true);
+        mkdir($htmlLogDir, 0777, true);
+
+        $class = 'FlatStories_' . bin2hex(random_bytes(4));
+        $storiesFile = $this->tempDir . '/' . $class . '.php';
+        file_put_contents($storiesFile, <<<PHP
+        <?php
+
+        declare(strict_types=1);
+
+        namespace BEAR\\Dev\\Story\\Fixture;
+
+        final class {$class}
+        {
+            public static function stories(): array
+            {
+                return [
+                    'index follows goIndex link' => [
+                        'uri' => 'page://self/index#link=self:goIndex',
+                        'code' => 200,
+                        'path' => '/index',
+                        'body' => ['greeting' => 'Hello BEAR'],
+                        'description' => 'Starts at index.',
+                    ],
+                ];
+            }
+        }
+        PHP);
+
+        file_put_contents($goldenDir . '/index-follows-goindex-link.stree.txt', "link_request get 'page://self/index'\n");
+        file_put_contents($httpLogDir . '/index-follows-goindex-link.log', "curl -s -i 'http://127.0.0.1:50000/index'\n");
+
+        $result = $this->runCli([
+            '--out=' . $outDir,
+            '--stories=' . $storiesFile,
+            '--golden=' . $goldenDir,
+            '--http-log=' . $httpLogDir,
+            '--html-log=' . $htmlLogDir,
+        ]);
+
+        $this->assertSame(0, $result['exit'], $result['output']);
+        $index = (string) file_get_contents($outDir . '/index.md');
+        $this->assertStringContainsString('1 story (1 Semantic, 1 HTTP (API))', $index);
+        $this->assertStringNotContainsString('HTML', $index);
+        $this->assertStringContainsString('| Story | End state | Description |', $index);
+        $this->assertStringNotContainsString('## Untagged', $index);
+    }
+
+    public function testRejectsReservedIndexSlugCollision(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $outDir = $this->tempDir . '/out';
+        mkdir($goldenDir, 0777, true);
+        file_put_contents($goldenDir . '/index.stree.txt', "link_request get 'page://self/index'\n");
+
+        $result = $this->runCli([
+            '--out=' . $outDir,
+            '--golden=' . $goldenDir,
+        ]);
+
+        $this->assertSame(1, $result['exit']);
+        $this->assertStringContainsString('reserved slug "index"', $result['output']);
+    }
+
+    public function testHelpAndValidationExitCodes(): void
     {
         $help = $this->runCli(['--help']);
         $this->assertSame(0, $help['exit']);
         $this->assertStringContainsString('Usage: story-report', $help['output']);
+        $this->assertStringContainsString('--method=', $help['output']);
         $this->assertStringContainsString('https://bearsunday.github.io/BEAR.DevTools/story-testing', $help['output']);
 
         $bad = $this->runCli(['--nope']);
         $this->assertSame(1, $bad['exit']);
         $this->assertStringContainsString('Unknown option: --nope', $bad['output']);
+
+        $badAlps = $this->runCli(['--alps-url=https://example.test/alps.html']);
+        $this->assertSame(1, $badAlps['exit']);
+        $this->assertStringContainsString('--alps-url must contain {flow} placeholder', $badAlps['output']);
     }
 
     /**

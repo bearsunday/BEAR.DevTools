@@ -152,11 +152,11 @@ final class HtmlStoryTest extends AbstractStoryTest
 
 In HTML representations, `HttpResource` follows `<a>`, `<area>`, and `<link>` with `GET`, and `<form>` with `POST` (sending hidden inputs — such as CSRF tokens — and the first submit button, while keeping cookies across the chain). Forms that override the method with `_method` (for `PUT` or `DELETE`) are refused with `LinkException`. To inspect the rendered HTML of the end page, call `$ro = $this->resource()->get($uri)`, `$this->assertEnd($ro, $code, $path)`, and assert against `(string) $ro->view`.
 
-## HTTP & HTML Request Logs
+## HTTP Logs (API & HTML)
 
-Pass `$this->storyLog(dirname(__DIR__) . '/Http/log/http')` (and `/Http/log/html` for HTML tests) to `HttpResource::create()` so every story writes its own `<slug>.log` file matching `tests/Story/golden/<slug>.stree.txt`. Each log contains every step's reproducible `curl` command and the full raw HTTP response (status, headers, `Location`, `Set-Cookie`, and HAL or HTML body):
+Pass `$this->storyLog(dirname(__DIR__) . '/Http/log/http')` (and `/Http/log/html` for HTML tests) to `HttpResource::create()` so every story writes its own `<slug>.log` file matching `tests/Story/golden/<slug>.stree.txt`. Each HTTP log contains every step's reproducible `curl` command and the full raw HTTP response (status, headers, `Location`, `Set-Cookie`, and HAL or HTML body):
 
-```http
+```text
 curl -s -i 'http://127.0.0.1:57215/form'
 
 HTTP/1.1 200 OK
@@ -172,14 +172,14 @@ Content-Type: application/hal+json
 }
 ```
 
-Credential headers (`Authorization`, `Cookie`, `X-Auth-Token`, etc.) are masked in the logged `curl` command. Together with the in-process `.stree.txt` golden tree, this gives both humans and AI agents two complementary views of every story:
+Credential headers (`Authorization`, `Cookie`, `X-Auth-Token`, etc.) are masked in the logged `curl` command. Together with the in-process `.stree.txt` approved semantic log snapshot, this gives both humans and AI agents two complementary views of every story:
 
-- **Inside (`tests/Story/golden/*.stree.txt`)** — resource calls, parameters, domain transitions, and internal status codes.
-- **On the wire (`tests/Http/log/http/*.log`, `tests/Http/log/html/*.log`)** — exact `curl` commands, HTTP headers, redirects, cookies, and rendered HAL/HTML payloads.
+- **Inside (`tests/Story/golden/*.stree.txt`)** — resource calls, parameters, domain transitions, and internal status codes (`Semantic Log`).
+- **On the wire (`tests/Http/log/http/*.log`, `tests/Http/log/html/*.log`)** — exact `curl` commands, HTTP headers, redirects, cookies, and rendered HAL/HTML payloads (`HTTP Log (API)` and `HTTP Log (HTML)`).
 
 ## Story Report (`vendor/bin/story-report`)
 
-Generate a self-contained Markdown report (`docs/stories/index.md` + `docs/stories/<slug>.md`, ideal for CI / GitHub Pages builds) that combines each story's metadata (`description`, `flow`), optional ALPS diagram link, semantic log (`stree`), and full HTTP/HTML wire logs:
+Generate a self-contained Markdown report (`docs/stories/index.md` + `docs/stories/<slug>.md`) that combines each story's metadata (`description`, `flow`), optional ALPS diagram link, approved Semantic Log snapshot (`stree`), and full HTTP logs (API and HTML). See the [live sample report](stories/index.md) generated from `template/tests/Story/`.
 
 ```bash
 vendor/bin/phpunit tests/Story/
@@ -187,7 +187,9 @@ vendor/bin/story-report \
   --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title'
 ```
 
-In `Stories.php`, specify only the ALPS flow tag ID (`'flow' => 'flow-checkout'` or a list of tags) and optional `'description'` — never hardcode ALPS URLs in tests. Accept extra metadata keys in `testStory(..., mixed ...$meta)` so PHPUnit 10.5–13.5 passes them through cleanly:
+> **Public data boundary:** Because HTTP logs include full raw responses (`Set-Cookie`, HTML hidden inputs, etc.) and story URIs may include query strings, publish generated reports to GitHub Pages only when tests run against public or synthetic fixtures. For runs containing sensitive data, keep the generated report as a private CI artifact instead.
+
+In `Stories.php`, specify only the ALPS flow tag ID (`'flow' => 'flow-checkout'` or a list of tags) and optional `'description'` — never hardcode ALPS URLs in tests. Legacy `'alps'` row keys are accepted for compatibility but ignored by `story-report`; always use `--alps-url` to generate ALPS diagram links. Accept extra metadata keys in `testStory(..., mixed ...$meta)` so PHPUnit 10.5–13.5 passes them through cleanly:
 
 ```php
 'checkout' => [
@@ -200,14 +202,17 @@ In `Stories.php`, specify only the ALPS flow tag ID (`'flow' => 'flow-checkout'`
 ],
 ```
 
+When a `Stories` class also defines non-story DataProviders (such as error or upload fixtures), select the story provider method(s) explicitly with `--method=followable` (or comma-separated `--method=followable,persisted`).
+
 | Option | Default | Description |
 |---|---|---|
 | `--out=<dir>` | `<projectRoot>/docs/stories` | Output directory for `index.md` and `<slug>.md` |
 | `--stories=<file>` | `<projectRoot>/tests/Story/Stories.php` (if present) | DataProvider file supplying titles, `description`, and `flow` |
-| `--golden=<dir>` | `<projectRoot>/tests/Story/golden` | Golden `.stree.txt` directory |
-| `--http-log=<dir>` | `<projectRoot>/tests/Http/log/http` | Per-story HTTP `.log` directory |
-| `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML `.log` directory |
-| `--alps-url=<template>` | *(none)* | URL template with `{flow}` placeholder for ALPS links |
+| `--method=<name[,name]>` | *(all public static zero-arg methods)* | Explicit provider method(s) to load from `--stories` |
+| `--golden=<dir>` | `<projectRoot>/tests/Story/golden` | Approved Semantic Log (`.stree.txt`) directory |
+| `--http-log=<dir>` | `<projectRoot>/tests/Http/log/http` | Per-story API HTTP `.log` directory |
+| `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML HTTP `.log` directory |
+| `--alps-url=<template>` | *(none)* | ALPS diagram URL template with required `{flow}` placeholder |
 
 ## Golden Snapshots & `story-accept`
 

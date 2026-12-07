@@ -10,6 +10,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
 
+use function array_keys;
 use function bin2hex;
 use function file_put_contents;
 use function is_dir;
@@ -172,6 +173,90 @@ final class StoryLoaderTest extends TestCase
         $this->expectExceptionMessage('Stories file not found');
 
         StoryLoader::load($this->tempDir . '/missing.php');
+    }
+
+    public function testIgnoresPrivateStaticAndPublicInstanceMethods(): void
+    {
+        $class = 'VisibilityStories_' . bin2hex(random_bytes(4));
+        $file = $this->writeStoriesFile($class, <<<'PHP'
+            public static function followable(): array
+            {
+                return [
+                    'home' => [
+                        'uri' => 'page://self/home',
+                        'code' => 200,
+                        'path' => '/home',
+                        'body' => [],
+                    ],
+                ];
+            }
+
+            private static function helper(): array
+            {
+                return [
+                    'private' => ['uri' => 'page://self/private', 'exception' => 'Bad'],
+                ];
+            }
+
+            public function instanceMethod(): array
+            {
+                return [
+                    'instance' => ['uri' => 'page://self/instance', 'exception' => 'Bad'],
+                ];
+            }
+        PHP);
+
+        $stories = StoryLoader::load($file);
+
+        $this->assertSame(['home'], array_keys($stories));
+    }
+
+    public function testLoadsOnlySelectedProviderMethods(): void
+    {
+        $class = 'SelectiveStories_' . bin2hex(random_bytes(4));
+        $file = $this->writeStoriesFile($class, <<<'PHP'
+            public static function followable(): array
+            {
+                return [
+                    'guest browse' => [
+                        'uri' => 'page://self/products',
+                        'code' => 200,
+                        'path' => '/products',
+                        'body' => [],
+                    ],
+                ];
+            }
+
+            public static function unfollowable(): array
+            {
+                return [
+                    'missing link' => [
+                        'uri' => 'page://self/index#link=self:missing',
+                        'exception' => 'LinkRelException',
+                    ],
+                ];
+            }
+        PHP);
+
+        $stories = StoryLoader::load($file, ['followable']);
+
+        $this->assertSame(['guest-browse'], array_keys($stories));
+    }
+
+    public function testRejectsUnknownRequestedProviderMethod(): void
+    {
+        $class = 'MissingMethodStories_' . bin2hex(random_bytes(4));
+        $file = $this->writeStoriesFile($class, <<<'PHP'
+            public static function followable(): array
+            {
+                return [];
+            }
+        PHP);
+
+        $this->expectException(StoryException::class);
+        $this->expectExceptionMessage('Story provider method "nope" not found');
+
+        StoryLoader::load($file, ['nope']);
     }
 
     private function writeStoriesFile(string $className, string $body): string

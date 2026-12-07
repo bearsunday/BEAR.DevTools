@@ -90,11 +90,13 @@ src/
 │   ├── StoryResource.php      # In-process ResourceInterface with a per-process Ray.Di tmp dir
 │   ├── Exception/             # InvalidStoryNameException, StoryException
 │   └── Internal/
-│       ├── GoldenFiles.php    # Manages golden/received *.stree.txt files and log slugs (internal)
-│       ├── StoryLoader.php    # Loads Stories.php DataProvider metadata for story-report (internal)
-│       ├── StoryModule.php    # Wraps an app module with DeclaredMethodLinker and ResourceObservationModule (internal)
-│       ├── StoryReport.php    # Generates docs/stories/index.md + <slug>.md reports (internal)
-│       └── StoryTree.php      # Pure stree renderer and stabilizer for flushed LogJson (internal)
+│       ├── GoldenFiles.php        # Manages golden/received *.stree.txt files and log slugs (internal)
+│       ├── StoryIndexRenderer.php # Renders docs/stories/index.md (internal)
+│       ├── StoryLoader.php        # Loads Stories.php DataProvider metadata for story-report (internal)
+│       ├── StoryModule.php        # Wraps an app module with DeclaredMethodLinker and ResourceObservationModule (internal)
+│       ├── StoryPageRenderer.php  # Renders per-story <slug>.md pages (internal)
+│       ├── StoryReport.php        # Orchestrates docs/stories/index.md + <slug>.md generation (internal)
+│       └── StoryTree.php          # Pure stree renderer and stabilizer for flushed LogJson (internal)
 ├── DeclaredLinks.php        # The links a #[Link] declares and the requests they make (internal)
 ├── DeclaredMethodLinker.php # Linker a test binds: follows each link with its declared method
 ├── DevInvoker.php  # Development-specific resource invoker

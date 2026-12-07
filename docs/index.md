@@ -10,7 +10,7 @@ Welcome to the BEAR.DevTools documentation. This package provides essential deve
 ## Quick Links
 
 - [📖 Main README](../README.md) - Getting started guide
-- [🧪 Story Testing & story-accept](story-testing.md) - URI-driven link stories and approval-based golden snapshots
+- [🧪 Story Testing & story-accept](story-testing.md) - URI-driven link stories, approval-based golden snapshots, and story reports ([sample report](stories/index.md))
 - [🤖 AI/LLM Documentation](llms.txt) - Comprehensive documentation for AI systems
 - [📦 Package on Packagist](https://packagist.org/packages/bear/devtools)
 - [🐙 Source Code on GitHub](https://github.com/bearsunday/BEAR.DevTools)

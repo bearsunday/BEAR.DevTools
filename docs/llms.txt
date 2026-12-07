@@ -125,7 +125,8 @@ bin/
 └── story-report       # CLI to generate Markdown story reports (stree + HTTP/HTML logs + ALPS links)
 docs/
 ├── index.md           # Documentation index
-├── story-testing.md   # Story testing, HTML stories, HTTP wire logs, and story-accept guide
+├── story-testing.md   # Story testing, HTML stories, HTTP logs, story-accept, and story-report guide
+└── stories/           # Live sample story report generated from template/tests/Story/
 └── llms.txt           # AI/LLM documentation
 src/
 ├── Halo/              # Visual debugging interface (HaloModule, HaloRenderer, TemplateLocator)

@@ -45,8 +45,12 @@ final class StoryLoader
     private const REQUIRED_PREFIX = ['uri', 'code', 'path', 'body'];
     private const ALLOWED_META = ['description', 'flow', 'alps'];
 
-    /** @return array<string, LoadedStory> keyed by slug */
-    public static function load(string $file): array
+    /**
+     * @param list<string> $methods Optional public static provider method names to load
+     *
+     * @return array<string, LoadedStory> keyed by slug
+     */
+    public static function load(string $file, array $methods = []): array
     {
         if (! is_file($file)) {
             throw new StoryException(sprintf('Stories file not found: %s', $file));
@@ -58,6 +62,7 @@ final class StoryLoader
         }
 
         $stories = [];
+        $matched = [];
         foreach ($classes as $class) {
             if (! class_exists($class, false)) {
                 /** @psalm-suppress UnresolvableInclude */
@@ -68,7 +73,13 @@ final class StoryLoader
                 continue;
             }
 
-            self::collectFromClass($class, $stories);
+            self::collectFromClass($class, $methods, $stories, $matched);
+        }
+
+        foreach ($methods as $requested) {
+            if (! isset($matched[$requested])) {
+                throw new StoryException(sprintf('Story provider method "%s" not found in %s.', $requested, $file));
+            }
         }
 
         return $stories;
@@ -76,22 +87,30 @@ final class StoryLoader
 
     /**
      * @param class-string               $class
+     * @param list<string>               $methods
      * @param array<string, LoadedStory> $stories
+     * @param array<string, true>        $matched
      */
-    private static function collectFromClass(string $class, array &$stories): void
+    private static function collectFromClass(string $class, array $methods, array &$stories, array &$matched): void
     {
         $reflection = new ReflectionClass($class);
-        foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC | ReflectionMethod::IS_STATIC) as $method) {
-            if ($method->getNumberOfRequiredParameters() > 0) {
+        foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+            if (! $method->isStatic() || $method->getNumberOfRequiredParameters() > 0) {
                 continue;
             }
 
+            $name = $method->getName();
+            if ($methods !== [] && ! in_array($name, $methods, true)) {
+                continue;
+            }
+
+            $matched[$name] = true;
             $rows = $method->invoke(null);
             if (! is_array($rows)) {
                 continue;
             }
 
-            self::collectRows($rows, $class . '::' . $method->getName(), $stories);
+            self::collectRows($rows, $class . '::' . $name, $stories);
         }
     }
 
@@ -126,7 +145,7 @@ final class StoryLoader
         $keys = array_keys($row);
         if (array_slice($keys, 0, 4) !== self::REQUIRED_PREFIX) {
             throw new StoryException(sprintf(
-                'Story "%s" in %s must start with keys uri, code, path, body in order.',
+                'Story "%s" in %s must start with keys uri, code, path, body in order (use --method=<name> to select specific provider methods).',
                 $title,
                 $source,
             ));
