@@ -25,7 +25,6 @@ use const ENT_QUOTES;
  */
 final class StoryPageRenderer
 {
-    private const MAX_INLINE_URI_LENGTH = 100;
     private const DETAILS_OPEN = '<details open markdown="1">';
     private const DETAILS_CLOSED = '<details markdown="1">';
 
@@ -54,10 +53,9 @@ final class StoryPageRenderer
             $lines[] = '';
         }
 
-        $this->appendMeta($lines, $entry);
+        $this->appendDiagram($lines, $entry['flows']);
         $this->appendFlow($lines, $entry);
-        self::appendLongUri($lines, $entry['uri']);
-        $this->appendEmbeddedDiagram($lines, $entry['flows']);
+        self::appendStoryUri($lines, $entry['uri']);
 
         if ($entry['stree'] !== null) {
             $summary = sprintf('Semantic Log (%s)', self::plural(self::lineCount($entry['stree']), 'line', 'lines'));
@@ -79,24 +77,6 @@ final class StoryPageRenderer
      * @param list<string> $lines
      * @param StoryEntry   $entry
      */
-    private function appendMeta(array &$lines, array $entry): void
-    {
-        $meta = $this->collectMetaLines($entry);
-        if ($meta === []) {
-            return;
-        }
-
-        foreach ($meta as $line) {
-            $lines[] = $line;
-        }
-
-        $lines[] = '';
-    }
-
-    /**
-     * @param list<string> $lines
-     * @param StoryEntry   $entry
-     */
     private function appendFlow(array &$lines, array $entry): void
     {
         $flow = $this->flow->lines($entry);
@@ -111,28 +91,26 @@ final class StoryPageRenderer
     }
 
     /**
-     * @param StoryEntry $entry
-     *
-     * @return list<string>
+     * @param list<string> $lines
+     * @param list<string> $flows
      */
-    private function collectMetaLines(array $entry): array
+    private function appendDiagram(array &$lines, array $flows): void
     {
-        $meta = [];
-        if ($entry['uri'] !== null && strlen($entry['uri']) <= self::MAX_INLINE_URI_LENGTH) {
-            $meta[] = '- **Story URI**: `' . $entry['uri'] . '`';
+        if ($flows === []) {
+            return;
         }
 
-        if ($entry['flows'] !== []) {
-            $meta[] = sprintf('- **%s**: %s', $this->flowLabel(), $this->renderFlows($entry['flows']));
-        }
-
-        return $meta;
+        $lines[] = sprintf('**%s**', $this->flowLabel());
+        $lines[] = '';
+        $lines[] = $this->renderFlows($flows);
+        $lines[] = '';
+        $this->appendEmbeddedDiagram($lines, $flows);
     }
 
     /** @param list<string> $lines */
-    private static function appendLongUri(array &$lines, string|null $uri): void
+    private static function appendStoryUri(array &$lines, string|null $uri): void
     {
-        if ($uri === null || strlen($uri) <= self::MAX_INLINE_URI_LENGTH) {
+        if ($uri === null) {
             return;
         }
 
@@ -156,7 +134,7 @@ final class StoryPageRenderer
      */
     private function appendEmbeddedDiagram(array &$lines, array $flows): void
     {
-        if ($flows === [] || $this->alpsEmbedUrlTemplate === null || $this->alpsEmbedUrlTemplate === '') {
+        if ($this->alpsEmbedUrlTemplate === null || $this->alpsEmbedUrlTemplate === '') {
             return;
         }
 

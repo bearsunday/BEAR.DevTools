@@ -153,12 +153,17 @@ final class StoryDocsCliTest extends TestCase
         $page = (string) file_get_contents($outDir . '/問い合わせに受付番号が返る.md');
         $this->assertTrue(str_starts_with($page, "---\ntitle: \"問い合わせに受付番号が返る\"\n---\n\n[Story Docs](index.md)\n\n# 問い合わせに受付番号が返る\n"));
         $this->assertStringContainsString('Creates an item and views its detail page.', $page);
-        $this->assertStringContainsString('- **Story URI**: `page://self/form#link=self:doCreate`', $page);
-        $this->assertStringContainsString("**Flow**\n\n/form<br>\n/confirm<br>\n/save<br>\n/item `200`\n", $page);
+        $this->assertStringContainsString(
+            "Creates an item and views its detail page.\n\n"
+            . "**Diagram**\n\n[`flow-create`](https://example.test/alps.json.html?tag=flow-create&tagOnly=1), [`flow-view`](https://example.test/alps.json.html?tag=flow-view&tagOnly=1)\n\n"
+            . '<iframe src="https://example.test/alps.json.html?tag=flow-create,flow-view&amp;tagOnly=1&amp;embed=1" title="ALPS Diagram: flow-create, flow-view" loading="lazy" style="display:block;width:100%;height:120px;border:0;margin-bottom:16px"></iframe>'
+            . "\n\n**Flow**\n\n/form<br>\n/confirm<br>\n/save<br>\n/item `200`\n\n"
+            . "**Story URI**\n\n```text\npage://self/form#link=self:doCreate\n```\n\n"
+            . '<details open markdown="1"><summary>Semantic Log (6 lines)</summary>',
+            $page,
+        );
         $this->assertStringNotContainsString('**Start**', $page);
-        $this->assertStringContainsString('- **Diagram**: [`flow-create`](https://example.test/alps.json.html?tag=flow-create&tagOnly=1), [`flow-view`](https://example.test/alps.json.html?tag=flow-view&tagOnly=1)', $page);
-        $this->assertStringContainsString('<iframe src="https://example.test/alps.json.html?tag=flow-create,flow-view&amp;tagOnly=1&amp;embed=1" title="ALPS Diagram: flow-create, flow-view" loading="lazy" style="display:block;width:100%;height:120px;border:0;margin-bottom:16px"></iframe>', $page);
-        $this->assertStringContainsString('<details open markdown="1"><summary>Semantic Log (6 lines)</summary>', $page);
+        $this->assertStringNotContainsString('- **', $page);
         $this->assertStringContainsString('<details markdown="1"><summary>HTTP Log (API, 1 request)</summary>', $page);
         $this->assertStringContainsString("curl -s -i 'http://127.0.0.1:50000/form'", $page);
         $this->assertStringContainsString('<details markdown="1"><summary>HTTP Log (HTML, 1 request)</summary>', $page);
@@ -166,6 +171,8 @@ final class StoryDocsCliTest extends TestCase
 
         $orphan = (string) file_get_contents($outDir . '/orphan-story.md');
         $this->assertStringContainsString("**Flow**\n\n/a<br>\n/b<br>\n/c\n", $orphan);
+        $this->assertStringNotContainsString('**Diagram**', $orphan);
+        $this->assertStringNotContainsString('<iframe', $orphan);
     }
 
     public function testGeneratesFlatIndexWithoutEmptyColumnsWhenNoFlowsExist(): void
@@ -515,7 +522,8 @@ final class StoryDocsCliTest extends TestCase
         $index = (string) file_get_contents($outDir . '/index.md');
         $this->assertStringContainsString('| [markdown in paths](markdown-in-paths.md) | /\\_a\\_<br>/\\*b\\* (5)<br>/x\\|y `200` |', $index);
         $page = (string) file_get_contents($outDir . '/markdown-in-paths.md');
-        $this->assertStringContainsString('- **Tag**: `f`', $page);
+        $this->assertStringContainsString("**Tag**\n\n`f`\n\n**Flow**\n\n", $page);
+        $this->assertStringContainsString("/x\\|y `200`\n\n**Story URI**\n\n```text\npage://self/_a_\n```\n", $page);
         $this->assertStringContainsString(<<<'MD'
             **Flow**
 
