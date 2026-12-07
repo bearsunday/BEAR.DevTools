@@ -90,11 +90,44 @@ class HaloRendererTest extends TestCase
             'comment closed by --!>' => ['<html><head></head><!-- a --!><body class="real"><h1>Shop</h1></body></html>', '<body class="real">'],
             'large script before the body' => ['<html><head></head><script>' . str_repeat('var a = 1; ', 150000) . '</script><body class="real"><h1>Shop</h1></body></html>', '</script><body class="real">'],
             'upper case' => ['<HTML><HEAD></HEAD><BODY CLASS=X><H1>Shop</H1></BODY></HTML>', '<BODY CLASS=X>'],
+            "' in an unquoted attribute" => ["<html><head></head><body data-name=O'Reilly><p>x</p></body></html>", "<body data-name=O'Reilly>"],
+            '<body> in a textarea' => ['<html><head></head><textarea><body id="fake"></textarea><body class="real"><p>x</p></body></html>', '<body class="real">'],
+            'vertical tab after the name' => ["<html><head></head><body\x0Bfake><body class=\"real\"><p>x</p></body></html>", '<body class="real">'],
         ];
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function headEndTagProvider(): array
+    {
+        return [
+            '</head> in an attribute' => ['<html><head><meta content="</head>"></head><body><p>x</p></body></html>', '<meta content="</head>">'],
+            '</script> in a script attribute' => ['<html><head><script data-end="</script>">let x = "</head>";</script></head><body><p>x</p></body></html>', 'let x = "</head>";</script>'],
+            '</head> in a processing instruction' => ['<html><head><?probe </head><meta charset=utf-8></head><body><p>x</p></body></html>', '<meta charset=utf-8>'],
+            '</head> in the title' => ['<html><head><title>a</head>b</title></head><body><p>x</p></body></html>', 'b</title>'],
+            '</head/>' => ['<html><head><meta charset=utf-8></head/><body><p>x</p></body></html>', '<meta charset=utf-8>'],
+        ];
+    }
+
+    #[DataProvider('headEndTagProvider')]
+    public function testDevToolsAreInsertedBeforeHeadEndTag(string $html, string $beforeHeadEnd): void
+    {
+        $view = $this->renderHtml($html);
+
+        $this->assertStringContainsString($beforeHeadEnd . "\n<!-- BEAR.Sunday dev tools -->", $view);
     }
 
     #[DataProvider('bodyTagProvider')]
     public function testHaloFollowsBodyTag(string $html, string $bodyTag): void
+    {
+        $view = $this->renderHtml($html);
+
+        $this->assertStringStartsWith(substr($html, 0, 6), $view);
+        $this->assertStringContainsString($bodyTag . '<!-- resource:page://self/shop -->', $view);
+        $this->assertSame(1, substr_count($view, '<!-- resource:page://self/shop -->'));
+        $this->assertSame(1, substr_count($view, '<!-- BEAR.Sunday dev tools -->'));
+    }
+
+    private function renderHtml(string $html): string
     {
         $_GET['halo'] = '1';
         $originalRenderer = new class ($html) implements RenderInterface
@@ -111,12 +144,8 @@ class HaloRendererTest extends TestCase
         $renderer = new HaloRenderer($originalRenderer, new TemplateLocator(new Meta('MyVendor\MyProject')));
         $ro = new FakeHalo();
         $ro->uri = new Uri('page://self/shop');
-        $view = $renderer->render($ro);
 
-        $this->assertStringStartsWith(substr($html, 0, 6), $view);
-        $this->assertStringContainsString($bodyTag . '<!-- resource:page://self/shop -->', $view);
-        $this->assertSame(1, substr_count($view, '<!-- resource:page://self/shop -->'));
-        $this->assertSame(1, substr_count($view, '<!-- BEAR.Sunday dev tools -->'));
+        return $renderer->render($ro);
     }
 
     /** @param array{0:ResourceObject, 1:HaloRenderer} $roRenderer */

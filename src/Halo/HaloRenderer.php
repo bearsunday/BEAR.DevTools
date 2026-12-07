@@ -57,10 +57,17 @@ final class HaloRenderer implements RenderInterface
     private const BADGE_PROFILE = '<span class="halo-badge">Profile</span>';
     private const DIV_WELL = '<div style="padding:10px;">';
 
-    /** Comments, scripts and styles are passed over, so a tag written inside them is never matched */
-    private const SKIP_RAW_TEXT = '(?:<!--(?:>|->|(?:[^-]++|-(?!->|-!>))*+(?:--!?>|\z))|<(script|style)(?=[\s>\/])(?:[^<]++|<(?!\/\1[\s>\/]))*+(?:<\/\1[^>]*+>|\z))(*SKIP)(*FAIL)|';
-    private const HEAD_END_TAG = '/' . self::SKIP_RAW_TEXT . '<\/head\s*+>/i';
-    private const BODY_START_TAG = '/' . self::SKIP_RAW_TEXT . '<body(?=[\s>\/])(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>/i';
+    /** HTML whitespace; PCRE's \s also matches the vertical tab */
+    private const WS = '[\t\n\f\r ]';
+    private const ATTRS = '(?:' . self::WS . '++|\/|[^\t\n\f\r \/>][^\t\n\f\r \/>=]*+(?:' . self::WS . '*+=' . self::WS . '*+(?:"[^"]*+"|\'[^\']*+\'|[^\t\n\f\r >]*+))?)*+';
+
+    /** Comments, bogus comments such as <!doctype> and <?xml?>, and the text of raw-text elements, whose tags are never matched */
+    private const SKIP_TEXT = '(?:<!--(?:>|->|(?:[^-]++|-(?!->|-!>))*+(?:--!?>|\z))|<(?:\?|!(?!--))[^>]*+(?:>|\z)|<(script|style|textarea|title)(?=[\t\n\f\r \/>])' . self::ATTRS . '>(?:[^<]++|<(?!\/\1[\t\n\f\r \/>]))*+(?:<\/\1[^>]*+(?:>|\z)|\z))(*SKIP)(*FAIL)|';
+
+    /** Other start tags are read whole, so a tag written in an attribute value is never matched */
+    private const SKIP_START_TAG = '|<[a-z][^\t\n\f\r \/>]*+' . self::ATTRS . '>(*SKIP)(*FAIL)';
+    private const HEAD_END_TAG = '/' . self::SKIP_TEXT . '<\/head(?=[\t\n\f\r \/>])' . self::ATTRS . '>' . self::SKIP_START_TAG . '/i';
+    private const BODY_START_TAG = '/' . self::SKIP_TEXT . '<body(?=[\t\n\f\r \/>])' . self::ATTRS . '>' . self::SKIP_START_TAG . '/i';
 
     public function __construct(
         #[Named('original')]
