@@ -215,6 +215,17 @@ When a `Stories` class also defines non-story DataProviders (such as error or up
 | `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML HTTP `.log` directory |
 | `--alps-url=<template>` | *(none)* | ALPS diagram URL template with required `{flow}` placeholder |
 | `--alps-embed` | *(off)* | Embed a filtered ALPS diagram `<iframe>` (`embed=1`) on each story page (requires `--alps-url`) |
+| `--source-url=<template>` | *(none)* | Link each page under **Flow** on a story page to its resource method, with `{path}` or `{file}` and optional `{line}` |
+
+`--source-url` links a page to the method of the last request to it, e.g. `onPost` when the story posts a form there. `{path}` is the file that declares the method, relative to the project root, `{file}` is its absolute path, and `{line}` is the line of the method. When the class has no such method, or gets it from `vendor/` or from outside the project, they point to the class instead:
+
+```bash
+vendor/bin/story-docs --source-url='https://github.com/acme/app/blob/main/{path}#L{line}'
+vendor/bin/story-docs --source-url='phpstorm://open?file={file}&line={line}'
+vendor/bin/story-docs --source-url='vscode://file/{file}:{line}'
+```
+
+The class of a page is `<namespace>Resource\<Scheme>\<Path>` for a `psr-4` namespace of `composer.json`. A page stays plain text when no such class exists or when another app served it (a host other than `self`). Editor links carry the absolute paths of your machine and github.com drops them, so keep the docs they are in local.
 
 When using `--alps-embed` on GitHub Pages with an `asd` diagram that supports `?embed=1`, add the following listener to your layout (e.g. `docs/_layouts/default.html`) so embedded frames resize automatically to each diagram's height:
 

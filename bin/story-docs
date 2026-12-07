@@ -4,6 +4,7 @@
 declare(strict_types=1);
 
 use BEAR\Dev\Story\Exception\StoryException;
+use BEAR\Dev\Story\Internal\SourceUrl;
 use BEAR\Dev\Story\Internal\StoryDocs;
 
 $autoload = $GLOBALS['_composer_autoload_path']
@@ -24,7 +25,8 @@ if (! is_string($autoload) || ! is_readable($autoload)) {
 
 require_once $autoload;
 
-$projectRoot = dirname($autoload, 2);
+$vendorDir = dirname((string) realpath($autoload));
+$projectRoot = dirname($vendorDir);
 $outDir = $projectRoot . '/docs/stories';
 $storiesFile = $projectRoot . '/tests/Story/Stories.php';
 $storiesExplicit = false;
@@ -33,6 +35,7 @@ $httpLogDir = $projectRoot . '/tests/Http/log/http';
 $htmlLogDir = $projectRoot . '/tests/Http/log/html';
 $alpsUrl = null;
 $alpsEmbed = false;
+$sourceUrl = null;
 /** @var list<string> $methods */
 $methods = [];
 
@@ -53,6 +56,7 @@ Options:
   --html-log=<dir>         Per-story HTML HTTP log directory (default: <projectRoot>/tests/Http/log/html)
   --alps-url=<template>    ALPS diagram URL template with {flow} placeholder
   --alps-embed             Embed filtered ALPS diagram iframe on each story page (requires --alps-url)
+  --source-url=<template>  Link each Flow page to its resource method: {path} or {file}, and {line}
   -h, --help               Show this help message
 
 Docs: https://bearsunday.github.io/BEAR.DevTools/story-testing
@@ -108,6 +112,11 @@ HELP;
         continue;
     }
 
+    if (str_starts_with($arg, '--source-url=')) {
+        $sourceUrl = substr($arg, 13);
+        continue;
+    }
+
     fwrite(STDERR, 'Unknown option: ' . $arg . "\n");
     exit(1);
 }
@@ -122,6 +131,11 @@ if ($alpsUrl !== null && ! str_contains($alpsUrl, '{flow}')) {
     exit(1);
 }
 
+if ($sourceUrl !== null && ! str_contains($sourceUrl, '{path}') && ! str_contains($sourceUrl, '{file}')) {
+    fwrite(STDERR, "story-docs: --source-url must contain {path} or {file} placeholder.\n");
+    exit(1);
+}
+
 $alpsEmbedUrl = null;
 if ($alpsEmbed && $alpsUrl !== null) {
     [$beforeFragment, $fragment] = array_pad(explode('#', $alpsUrl, 2), 2, null);
@@ -133,7 +147,7 @@ if ($alpsEmbed && $alpsUrl !== null) {
 }
 
 $resolvedStories = $storiesExplicit || is_file($storiesFile) ? $storiesFile : null;
-$docs = new StoryDocs($goldenDir, $httpLogDir, $htmlLogDir, $alpsUrl, $alpsEmbedUrl);
+$docs = new StoryDocs($goldenDir, $httpLogDir, $htmlLogDir, new SourceUrl($sourceUrl, $projectRoot, $vendorDir), $alpsUrl, $alpsEmbedUrl);
 
 try {
     $generated = $docs->generate($outDir, $resolvedStories, $methods);

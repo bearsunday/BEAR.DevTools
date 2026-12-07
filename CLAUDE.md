@@ -93,7 +93,9 @@ src/
 │   └── Internal/
 │       ├── DeclaredClasses.php    # Extracts declared class names from a PHP file via tokenizer (internal)
 │       ├── GoldenFiles.php        # Manages golden/received *.stree.txt files and log slugs (internal)
+│       ├── SourceUrl.php          # The --source-url link of the resource method a request runs (internal)
 │       ├── StoryDocs.php          # Orchestrates docs/stories/index.md + <slug>.md generation (internal)
+│       ├── StoryFlow.php          # The pages a story passes through, one Markdown line each (internal)
 │       ├── StoryIndexRenderer.php # Renders docs/stories/index.md (internal)
 │       ├── StoryLoader.php        # Loads Stories.php DataProvider metadata for story-docs (internal)
 │       ├── StoryModule.php        # Wraps an app module with DeclaredMethodLinker and ResourceObservationModule (internal)

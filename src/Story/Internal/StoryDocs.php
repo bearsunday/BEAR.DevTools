@@ -45,13 +45,14 @@ final class StoryDocs
         string $goldenDir,
         string $httpLogDir,
         string $htmlLogDir,
+        SourceUrl $sourceUrl,
         string|null $alpsUrlTemplate = null,
         string|null $alpsEmbedUrlTemplate = null,
     ) {
         $this->goldenDir = rtrim($goldenDir, '/\\');
         $this->httpLogDir = rtrim($httpLogDir, '/\\');
         $this->htmlLogDir = rtrim($htmlLogDir, '/\\');
-        $flow = new StoryFlow();
+        $flow = new StoryFlow($sourceUrl);
         $this->indexRenderer = new StoryIndexRenderer($flow, $alpsUrlTemplate);
         $this->pageRenderer = new StoryPageRenderer($flow, $alpsUrlTemplate, $alpsEmbedUrlTemplate);
     }

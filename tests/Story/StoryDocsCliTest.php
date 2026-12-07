@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story;
 
+use MyVendor\MyProject\Resource\Page\Index;
+use MyVendor\MyProject\Resource\Page\Item;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionMethod;
 use SplFileInfo;
 
 use function bin2hex;
@@ -19,11 +22,16 @@ use function implode;
 use function is_dir;
 use function mkdir;
 use function random_bytes;
+use function rawurlencode;
+use function realpath;
 use function rmdir;
+use function sprintf;
+use function str_replace;
 use function str_starts_with;
 use function substr_count;
 use function sys_get_temp_dir;
 use function unlink;
+use function var_export;
 
 use const PHP_BINARY;
 
@@ -521,14 +529,164 @@ final class StoryDocsCliTest extends TestCase
             MD, $page);
     }
 
+    public function testFlowLinksEachPageToItsResourceMethod(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $outDir = $this->tempDir . '/out';
+        mkdir($goldenDir, 0777, true);
+
+        $class = 'SourceStories_' . bin2hex(random_bytes(4));
+        $storiesFile = $this->tempDir . '/' . $class . '.php';
+        file_put_contents($storiesFile, <<<PHP
+        <?php
+
+        declare(strict_types=1);
+
+        namespace BEAR\\Dev\\Story\\Fixture;
+
+        final class {$class}
+        {
+            public static function stories(): array
+            {
+                return [
+                    'post then item' => [
+                        'uri' => 'page://self/index#link=self:doPost,self:goNowhere,self:goItem',
+                        'code' => 200,
+                        'path' => '/item',
+                        'body' => [],
+                    ],
+                    'stays on index' => [
+                        'uri' => 'page://self/index',
+                        'code' => 200,
+                        'path' => '/',
+                        'body' => [],
+                    ],
+                    'not accepted yet' => [
+                        'uri' => 'page://self/index',
+                        'code' => 200,
+                        'path' => '/item',
+                        'body' => [],
+                    ],
+                ];
+            }
+        }
+        PHP);
+        file_put_contents(
+            $goldenDir . '/post-then-item.stree.txt',
+            "link_request get 'page://self/index'\n├── resource_request get 'page://self/index'\n├── resource_request post 'page://self/'\n├── resource_request get 'page://self/nowhere'\n└── resource_request get 'page://self/item?id=1'\n",
+        );
+        file_put_contents($goldenDir . '/stays-on-index.stree.txt', "link_request get 'page://self/index'\n└── resource_request put 'page://self/index'\n");
+
+        $result = $this->runCli([
+            '--out=' . $outDir,
+            '--stories=' . $storiesFile,
+            '--golden=' . $goldenDir,
+            '--source-url=https://example.test/blob/main/{path}#L{line}',
+        ]);
+
+        $this->assertSame(0, $result['exit'], $result['output']);
+        $index = (string) file_get_contents($outDir . '/index.md');
+        $this->assertStringContainsString('| [post then item](post-then-item.md) | /<br>/nowhere (1)<br>/item `200` |', $index);
+        $blob = 'https://example.test/blob/main/tests/Fake/app/src/Resource/Page/';
+        $onPost = new ReflectionMethod(Index::class, 'onPost');
+        $onGet = new ReflectionMethod(Item::class, 'onGet');
+        $this->assertStringContainsString(sprintf(
+            "**Flow**\n\n[/](%sIndex.php#L%d)<br>\n/nowhere<br>\n[/item](%sItem.php#L%d) `200`\n",
+            $blob,
+            $onPost->getStartLine(),
+            $blob,
+            $onGet->getStartLine(),
+        ), (string) file_get_contents($outDir . '/post-then-item.md'));
+        $onPut = (new ReflectionMethod(Index::class, 'onPut'))->getStartLine();
+        $this->assertStringContainsString(
+            sprintf("**Flow**\n\n[/](%sIndex.php#L%d)<br>\n[/](%sIndex.php#L%d) `200`\n", $blob, $onPut, $blob, $onPut),
+            (string) file_get_contents($outDir . '/stays-on-index.md'),
+        );
+        $indexOnGet = (new ReflectionMethod(Index::class, 'onGet'))->getStartLine();
+        $this->assertStringContainsString(
+            sprintf("**Flow**\n\n[/](%sIndex.php#L%d)<br>\n/item `200`\n", $blob, $indexOnGet),
+            (string) file_get_contents($outDir . '/not-accepted-yet.md'),
+        );
+
+        $editor = $this->runCli([
+            '--out=' . $outDir,
+            '--stories=' . $storiesFile,
+            '--golden=' . $goldenDir,
+            '--source-url=phpstorm://open?file={file}&line={line}',
+        ]);
+        $this->assertSame(0, $editor['exit'], $editor['output']);
+        $file = str_replace('\\', '/', (string) realpath((string) $onGet->getFileName()));
+        $file = str_replace(['%2F', '%3A'], ['/', ':'], rawurlencode($file));
+        $this->assertStringContainsString(
+            sprintf('[/item](phpstorm://open?file=%s&line=%d) `200`', $file, $onGet->getStartLine()),
+            (string) file_get_contents($outDir . '/post-then-item.md'),
+        );
+
+        $noPlaceholder = $this->runCli(['--source-url=https://example.test/blob/main/']);
+        $this->assertSame(1, $noPlaceholder['exit']);
+        $this->assertStringContainsString('--source-url must contain {path} or {file} placeholder', $noPlaceholder['output']);
+    }
+
+    public function testRunsThroughTheComposerBinProxyAndLinksOnlyTheAppsOwnCode(): void
+    {
+        $project = $this->tempDir . '/project';
+        $onGet = "{\n    public function onGet(): void\n    {\n    }\n}\n";
+        $onPost = "{\n    public function onPost(): void\n    {\n    }\n}\n";
+        $files = [
+            'composer.json' => '{"autoload": {"psr-4": {"ProxyApp\\\\": "src/"}}}',
+            'vendor/autoload.php' => sprintf(<<<'PHP'
+                <?php
+
+                require %s;
+                spl_autoload_register(static function (string $class): void {
+                    foreach (['ProxyApp\\' => '/../src/', 'ProxyLib\\' => '/../lib/', 'ProxyShared\\' => '/../../shared/', 'ProxyVendor\\' => '/acme/'] as $prefix => $dir) {
+                        if (str_starts_with($class, $prefix)) {
+                            require __DIR__ . $dir . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+                        }
+                    }
+                });
+                PHP, var_export(dirname(__DIR__, 2) . '/vendor/autoload.php', true)),
+            'vendor/bin/story-docs' => sprintf(
+                "<?php\n\n\$GLOBALS['_composer_autoload_path'] = __DIR__ . '/..'.'/autoload.php';\n\nreturn include %s;\n",
+                var_export(dirname(__DIR__, 2) . '/bin/story-docs', true),
+            ),
+            'vendor/acme/Base.php' => "<?php\n\nnamespace ProxyVendor;\n\nabstract class Base\n" . $onPost,
+            'lib/Form.php' => "<?php\n\nnamespace ProxyLib;\n\nabstract class Form\n" . $onPost,
+            '../shared/Base.php' => "<?php\n\nnamespace ProxyShared;\n\nabstract class Base\n" . $onPost,
+            'src/Resource/Page/Index.php' => "<?php\n\nnamespace ProxyApp\\Resource\\Page;\n\nfinal class Index\n" . $onGet,
+            'src/Resource/Page/Item.php' => "<?php\n\nnamespace ProxyApp\\Resource\\Page;\n\nfinal class Item\n" . $onGet,
+            'src/Resource/Page/Next.php' => "<?php\n\nnamespace ProxyApp\\Resource\\Page;\n\nfinal class Next\n" . $onGet,
+            'src/Resource/Page/Edit.php' => "<?php\n\nnamespace ProxyApp\\Resource\\Page;\n\nfinal class Edit extends \\ProxyLib\\Form\n{\n}\n",
+            'src/Resource/Page/Save.php' => "<?php\n\nnamespace ProxyApp\\Resource\\Page;\n\nfinal class Save extends \\ProxyShared\\Base\n{\n}\n",
+            'src/Resource/Page/Done.php' => "<?php\n\nnamespace ProxyApp\\Resource\\Page;\n\nfinal class Done extends \\ProxyVendor\\Base\n{\n}\n",
+            'tests/Story/golden/proxy.stree.txt' => "link_request get 'page://self/index'\n├── resource_request get 'page://self/index'\n├── resource_request delete 'page://self/item'\n├── resource_request get 'page://other/next'\n├── resource_request post 'page://self/edit'\n├── resource_request post 'page://self/save'\n└── resource_request post 'page://self/done'\n",
+        ];
+        foreach ($files as $file => $content) {
+            $path = $project . '/' . $file;
+            if (! is_dir(dirname($path))) {
+                mkdir(dirname($path), 0777, true);
+            }
+
+            file_put_contents($path, $content);
+        }
+
+        $result = $this->runCli(['--source-url={path}#L{line}'], $project . '/vendor/bin/story-docs');
+
+        $this->assertSame(0, $result['exit'], $result['output']);
+        $this->assertFileExists($project . '/docs/stories/proxy.md', $result['output']);
+        $this->assertStringContainsString(
+            "**Flow**\n\n[/](src/Resource/Page/Index.php#L7)<br>\n[/item](src/Resource/Page/Item.php#L5)<br>\n/next<br>\n[/edit](lib/Form.php#L7)<br>\n[/save](src/Resource/Page/Save.php#L5)<br>\n[/done](src/Resource/Page/Done.php#L5)\n",
+            (string) file_get_contents($project . '/docs/stories/proxy.md'),
+        );
+    }
+
     /**
      * @param list<string> $args
      *
      * @return array{exit: int, output: string}
      */
-    private function runCli(array $args): array
+    private function runCli(array $args, string $bin = __DIR__ . '/../../bin/story-docs'): array
     {
-        $bin = dirname(__DIR__, 2) . '/bin/story-docs';
         $parts = [escapeshellarg(PHP_BINARY), escapeshellarg($bin)];
         foreach ($args as $arg) {
             $parts[] = escapeshellarg($arg);

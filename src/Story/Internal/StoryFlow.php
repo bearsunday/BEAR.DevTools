@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story\Internal;
 
+use BEAR\Dev\Types;
+use Closure;
+
 use function array_map;
 use function array_pop;
+use function array_reverse;
 use function array_shift;
 use function array_slice;
 use function count;
@@ -13,23 +17,29 @@ use function end;
 use function is_string;
 use function parse_url;
 use function preg_match_all;
+use function reset;
 use function sprintf;
 use function str_replace;
 use function strtr;
 
 use const PHP_URL_PATH;
+use const PREG_SET_ORDER;
 
 /**
  * The pages a story passes through, one Markdown line each; the end page carries the status code.
  *
  * @psalm-import-type StoryEntry from StoryDocs
- * @psalm-type FlowRoute = array{start: list<string>, middle: list<string>, end: list<string>, code: int|null}
+ * @psalm-import-type FlowPage from Types
+ * @psalm-import-type FlowRoute from Types
  * @internal
  */
 final class StoryFlow
 {
-    private const TOP_LEVEL_REQUEST_URI = "/^[├└]── resource_request \S+ '((?:[^']|'\\\\'')+)'/mu";
+    private const TOP_LEVEL_REQUEST = "/^[├└]── resource_request (\S+) '((?:[^']|'\\\\'')+)'/mu";
     private const POSIX_QUOTED_APOSTROPHE = "'\\''";
+
+    /** AbstractStoryTest::assertStory() requests the story URI with GET. */
+    private const STORY_METHOD = 'get';
 
     /** Keeps a path literal in a table cell and a paragraph, under both kramdown and GitHub. */
     private const MARKDOWN_ESCAPES = [
@@ -55,6 +65,11 @@ final class StoryFlow
         "\r" => ' ',
     ];
 
+    public function __construct(
+        private readonly SourceUrl $sourceUrl,
+    ) {
+    }
+
     /**
      * @param StoryEntry $entry
      *
@@ -64,7 +79,7 @@ final class StoryFlow
     {
         $route = $this->route($entry);
 
-        return $this->join($route, array_map($this->text(...), $route['middle']));
+        return $this->join($route, array_map($this->link(...), $route['middle']), $this->link(...));
     }
 
     /**
@@ -80,23 +95,32 @@ final class StoryFlow
         $middle = $route['middle'];
         $first = $middle === [] ? [] : [sprintf('%s (%d)', $this->text($middle[0]), count($middle))];
 
-        return $this->join($route, $first);
+        return $this->join($route, $first, $this->text(...));
     }
 
     /**
-     * @param FlowRoute    $route
-     * @param list<string> $middle
+     * @param FlowRoute                $route
+     * @param list<string>             $middle
+     * @param Closure(FlowPage):string $format
      *
      * @return list<string>
      */
-    private function join(array $route, array $middle): array
+    private function join(array $route, array $middle, Closure $format): array
     {
-        $end = array_map($this->text(...), $route['end']);
+        $end = array_map($format, $route['end']);
         if ($end !== [] && $route['code'] !== null) {
             $end[0] .= sprintf(' `%d`', $route['code']);
         }
 
-        return [...array_map($this->text(...), $route['start']), ...$middle, ...$end];
+        return [...array_map($format, $route['start']), ...$middle, ...$end];
+    }
+
+    /** @param FlowPage $page */
+    private function link(array $page): string
+    {
+        $url = $page['uri'] === null ? null : $this->sourceUrl->of($page['uri'], $page['method']);
+
+        return $url === null ? $this->text($page) : sprintf('[%s](%s)', $this->text($page), $url);
     }
 
     /**
@@ -106,67 +130,120 @@ final class StoryFlow
      */
     private function route(array $entry): array
     {
-        $paths = $this->streePaths($entry['stree']);
-        $start = $entry['uri'] !== null ? $this->uriPath($entry['uri']) : null;
+        $requested = $this->streePages($entry['stree']);
         $endPath = $entry['code'] !== null ? $entry['path'] : null;
-        if ($start === null && $endPath === null) {
-            $first = array_shift($paths);
-            $last = array_pop($paths);
+        if ($entry['uri'] === null && $endPath === null) {
+            $pages = $requested;
+            $first = array_shift($pages);
+            $last = array_pop($pages);
 
-            return ['start' => $this->optional($first), 'middle' => $paths, 'end' => $this->optional($last), 'code' => null];
+            return ['start' => $this->optional($first), 'middle' => $pages, 'end' => $this->optional($last), 'code' => null];
         }
 
-        return [
-            'start' => $this->optional($start),
-            'middle' => $this->trimEndpoints($paths, $start, $endPath),
-            'end' => $this->optional($endPath),
-            'code' => $entry['code'],
-        ];
-    }
+        [$start, $pages] = $this->startPage($requested, $entry['uri']);
+        [$end, $pages] = $this->endPage($pages, $requested, $endPath);
 
-    /** @return list<string> */
-    private function optional(string|null $path): array
-    {
-        return $path === null ? [] : [$path];
+        return ['start' => $start, 'middle' => $pages, 'end' => $end, 'code' => $entry['code']];
     }
 
     /**
-     * @param list<string> $paths
+     * @param list<FlowPage> $pages
      *
-     * @return list<string>
+     * @return array{list<FlowPage>, list<FlowPage>} the start page and the pages after it
      */
-    private function trimEndpoints(array $paths, string|null $start, string|null $endPath): array
+    private function startPage(array $pages, string|null $uri): array
     {
-        if ($start !== null && $this->rootPath($paths[0] ?? '') === $this->rootPath($start)) {
-            array_shift($paths);
+        if ($uri === null) {
+            return [[], $pages];
         }
 
-        if ($endPath !== null && $this->rootPath(array_slice($paths, -1)[0] ?? '') === $this->rootPath($endPath)) {
-            array_pop($paths);
-        }
+        $path = $this->uriPath($uri);
+        $first = $this->samePage(reset($pages), $path);
 
-        return $paths;
+        return $first === null
+            ? [[['path' => $path, 'uri' => $uri, 'method' => self::STORY_METHOD]], $pages]
+            : [[$first], array_slice($pages, 1)];
     }
 
-    /** @return list<string> */
-    private function streePaths(string|null $stree): array
+    /**
+     * @param list<FlowPage> $pages
+     * @param list<FlowPage> $requested
+     *
+     * @return array{list<FlowPage>, list<FlowPage>} the end page and the pages before it
+     */
+    private function endPage(array $pages, array $requested, string|null $path): array
+    {
+        if ($path === null) {
+            return [[], $pages];
+        }
+
+        $last = $this->samePage(end($pages), $path);
+
+        return $last === null
+            ? [[$this->lastRequest($requested, $path)], $pages]
+            : [[$last], array_slice($pages, 0, -1)];
+    }
+
+    /**
+     * @param FlowPage|null $page
+     *
+     * @return list<FlowPage>
+     */
+    private function optional(array|null $page): array
+    {
+        return $page === null ? [] : [$page];
+    }
+
+    /**
+     * @param FlowPage|false $page
+     *
+     * @return FlowPage|null
+     */
+    private function samePage(array|false $page, string $path): array|null
+    {
+        return $page !== false && $this->rootPath($page['path']) === $this->rootPath($path) ? $page : null;
+    }
+
+    /**
+     * @param list<FlowPage> $requested
+     *
+     * @return FlowPage
+     */
+    private function lastRequest(array $requested, string $path): array
+    {
+        foreach (array_reverse($requested) as $page) {
+            if ($this->samePage($page, $path) !== null) {
+                return ['path' => $path, 'uri' => $page['uri'], 'method' => $page['method']];
+            }
+        }
+
+        return ['path' => $path, 'uri' => null, 'method' => null];
+    }
+
+    /**
+     * Consecutive requests to one page make one page that keeps the last request.
+     *
+     * @return list<FlowPage>
+     */
+    private function streePages(string|null $stree): array
     {
         if ($stree === null) {
             return [];
         }
 
-        preg_match_all(self::TOP_LEVEL_REQUEST_URI, $stree, $matches);
-        $paths = [];
-        foreach ($matches[1] as $quotedUri) {
-            $path = $this->uriPath(str_replace(self::POSIX_QUOTED_APOSTROPHE, "'", $quotedUri));
-            if ($paths !== [] && $this->rootPath(end($paths)) === $this->rootPath($path)) {
-                continue;
+        preg_match_all(self::TOP_LEVEL_REQUEST, $stree, $matches, PREG_SET_ORDER);
+        $pages = [];
+        foreach ($matches as [, $method, $quotedUri]) {
+            $uri = str_replace(self::POSIX_QUOTED_APOSTROPHE, "'", $quotedUri);
+            $page = ['path' => $this->uriPath($uri), 'uri' => $uri, 'method' => $method];
+            if ($this->samePage(end($pages), $page['path']) !== null) {
+                array_pop($pages);
             }
 
-            $paths[] = $path;
+            $pages[] = $page;
         }
 
-        return $paths;
+        return $pages;
     }
 
     private function uriPath(string $uri): string
@@ -182,8 +259,9 @@ final class StoryFlow
         return $path === '/index' ? '/' : $path;
     }
 
-    private function text(string $path): string
+    /** @param FlowPage $page */
+    private function text(array $page): string
     {
-        return strtr($this->rootPath($path), self::MARKDOWN_ESCAPES);
+        return strtr($this->rootPath($page['path']), self::MARKDOWN_ESCAPES);
     }
 }

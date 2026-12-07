@@ -12,6 +12,8 @@ use CURLFile;
  * @phpcs:disable SlevomatCodingStandard.Commenting.DocCommentSpacing
  *
  * @psalm-type MultipartFields = array<string, string|CURLFile>
+ * @psalm-type FlowPage = array{path: string, uri: string|null, method: string|null}
+ * @psalm-type FlowRoute = array{start: list<FlowPage>, middle: list<FlowPage>, end: list<FlowPage>, code: int|null}
  */
 final class Types
 {
