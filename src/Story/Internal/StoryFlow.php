@@ -23,7 +23,10 @@ use function sprintf;
 use function str_replace;
 use function strtr;
 
+use const PHP_URL_FRAGMENT;
+use const PHP_URL_HOST;
 use const PHP_URL_PATH;
+use const PHP_URL_SCHEME;
 use const PREG_SET_ORDER;
 
 /**
@@ -132,7 +135,7 @@ final class StoryFlow
      */
     private function route(array $entry): array
     {
-        $single = $this->singleRequest($entry['stree']);
+        $single = $this->singleRequest($entry);
         if ($single !== null) {
             return ['start' => [], 'middle' => [], 'end' => [$single], 'code' => $entry['code']];
         }
@@ -164,12 +167,10 @@ final class StoryFlow
             return [[], $pages];
         }
 
-        $path = $this->uriPath($uri);
-        $first = $this->samePage(reset($pages), $path);
+        $story = $this->storyPage($uri);
+        $first = $this->sameResource(reset($pages), $story);
 
-        return $first === null
-            ? [[['path' => $path, 'uri' => $uri, 'method' => self::STORY_METHOD]], $pages]
-            : [[$first], array_slice($pages, 1)];
+        return $first === null ? [[$story], $pages] : [[$first], array_slice($pages, 1)];
     }
 
     /**
@@ -212,6 +213,25 @@ final class StoryFlow
     }
 
     /**
+     * @param FlowPage|false $page
+     * @param FlowPage       $other
+     *
+     * @return FlowPage|null
+     */
+    private function sameResource(array|false $page, array $other): array|null
+    {
+        return $page !== false && $this->origin($page) === $this->origin($other) ? $this->samePage($page, $other['path']) : null;
+    }
+
+    /** @param FlowPage $page */
+    private function origin(array $page): string
+    {
+        $uri = (string) $page['uri'];
+
+        return sprintf('%s://%s', (string) parse_url($uri, PHP_URL_SCHEME), (string) parse_url($uri, PHP_URL_HOST));
+    }
+
+    /**
      * @param list<FlowPage> $requested
      *
      * @return FlowPage
@@ -228,17 +248,22 @@ final class StoryFlow
     }
 
     /**
-     * A story without links logs one request at the root; the requests under it are made by that page.
+     * A story without links stays on the page it requests; its stree logs that request at the root,
+     * with the requests the page makes under it.
+     *
+     * @param StoryEntry $entry
      *
      * @return FlowPage|null
      */
-    private function singleRequest(string|null $stree): array|null
+    private function singleRequest(array $entry): array|null
     {
-        if ($stree === null || preg_match(self::ROOT_REQUEST, $stree, $match) !== 1) {
-            return null;
+        if ($entry['stree'] !== null) {
+            return preg_match(self::ROOT_REQUEST, $entry['stree'], $match) === 1 ? $this->page($match[1], $match[2]) : null;
         }
 
-        return $this->page($match[1], $match[2]);
+        $uri = $entry['uri'];
+
+        return $uri !== null && (string) parse_url($uri, PHP_URL_FRAGMENT) === '' ? $this->samePage($this->storyPage($uri), (string) $entry['path']) : null;
     }
 
     /**
@@ -256,7 +281,7 @@ final class StoryFlow
         $pages = [];
         foreach ($matches as [, $method, $quotedUri]) {
             $page = $this->page($method, $quotedUri);
-            if ($this->samePage(end($pages), $page['path']) !== null) {
+            if ($this->sameResource(end($pages), $page) !== null) {
                 array_pop($pages);
             }
 
@@ -272,6 +297,12 @@ final class StoryFlow
         $uri = str_replace(self::POSIX_QUOTED_APOSTROPHE, "'", $quotedUri);
 
         return ['path' => $this->uriPath($uri), 'uri' => $uri, 'method' => $method];
+    }
+
+    /** @return FlowPage */
+    private function storyPage(string $uri): array
+    {
+        return ['path' => $this->uriPath($uri), 'uri' => $uri, 'method' => self::STORY_METHOD];
     }
 
     private function uriPath(string $uri): string

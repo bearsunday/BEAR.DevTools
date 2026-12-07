@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story;
 
+use MyVendor\MyProject\Resource\App\News;
 use MyVendor\MyProject\Resource\Page\Index;
 use MyVendor\MyProject\Resource\Page\Item;
 use PHPUnit\Framework\TestCase;
@@ -582,6 +583,30 @@ final class StoryDocsCliTest extends TestCase
                         'path' => '/item',
                         'body' => [],
                     ],
+                    'gets one page before its snapshot' => [
+                        'uri' => 'page://self/item?id=2',
+                        'code' => 200,
+                        'path' => '/item',
+                        'body' => [],
+                    ],
+                    'leaves for the app' => [
+                        'uri' => 'page://self/index#link=self:goItem,self:doPost,self:goNews',
+                        'code' => 200,
+                        'path' => '/news',
+                        'body' => [],
+                    ],
+                    'outdated snapshot' => [
+                        'uri' => 'page://self/item?id=1#link=self:goNews',
+                        'code' => 200,
+                        'path' => '/news',
+                        'body' => [],
+                    ],
+                    'returns before its snapshot' => [
+                        'uri' => 'page://self/index#link=self:goItem,self:goIndex',
+                        'code' => 200,
+                        'path' => '/',
+                        'body' => [],
+                    ],
                 ];
             }
         }
@@ -594,6 +619,14 @@ final class StoryDocsCliTest extends TestCase
         $plainGet = "resource_request get 'page://self/item?id=1'\n├── resource_request get 'page://self/nowhere'\n└── close resource_response\n";
         file_put_contents($goldenDir . '/gets-one-page.stree.txt', $plainGet);
         file_put_contents($goldenDir . '/orphan-get.stree.txt', $plainGet);
+        file_put_contents(
+            $goldenDir . '/leaves-for-the-app.stree.txt',
+            "link_request get 'page://self/index'\n├── resource_request get 'page://self/index'\n├── resource_request get 'page://self/item?id=1'\n├── resource_request post 'app://self/item'\n└── resource_request get 'app://self/news'\n",
+        );
+        file_put_contents(
+            $goldenDir . '/outdated-snapshot.stree.txt',
+            "link_request get 'app://self/item'\n├── resource_request get 'app://self/item'\n└── resource_request get 'app://self/news'\n",
+        );
 
         $result = $this->runCli([
             '--out=' . $outDir,
@@ -633,6 +666,25 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString(
             sprintf("**Flow**\n\n[/item](%sItem.php#L%d)\n\n", $blob, $onGet->getStartLine()),
             (string) file_get_contents($outDir . '/orphan-get.md'),
+        );
+        $this->assertStringContainsString(
+            sprintf("**Flow**\n\n[/item](%sItem.php#L%d) `200`\n\n", $blob, $onGet->getStartLine()),
+            (string) file_get_contents($outDir . '/gets-one-page-before-its-snapshot.md'),
+        );
+        $appItem = sprintf(
+            "[/item](%sItem.php#L%d)<br>\n/item<br>\n[/news](https://example.test/blob/main/tests/Fake/app/src/Resource/App/News.php#L%d) `200`\n",
+            $blob,
+            $onGet->getStartLine(),
+            (new ReflectionMethod(News::class, 'onGet'))->getStartLine(),
+        );
+        $this->assertStringContainsString(
+            sprintf("**Flow**\n\n[/](%sIndex.php#L%d)<br>\n%s", $blob, $indexOnGet, $appItem),
+            (string) file_get_contents($outDir . '/leaves-for-the-app.md'),
+        );
+        $this->assertStringContainsString("**Flow**\n\n" . $appItem, (string) file_get_contents($outDir . '/outdated-snapshot.md'));
+        $this->assertStringContainsString(
+            sprintf("**Flow**\n\n[/](%sIndex.php#L%d)<br>\n/ `200`\n", $blob, $indexOnGet),
+            (string) file_get_contents($outDir . '/returns-before-its-snapshot.md'),
         );
 
         $editor = $this->runCli([
