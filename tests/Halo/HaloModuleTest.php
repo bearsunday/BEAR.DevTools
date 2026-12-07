@@ -6,9 +6,10 @@ namespace BEAR\Dev\Halo;
 
 use BEAR\AppMeta\AbstractAppMeta;
 use BEAR\AppMeta\Meta;
-use BEAR\Resource\NullRenderer;
+use BEAR\Dev\FakeHalo;
 use BEAR\Resource\RenderInterface;
 use BEAR\Resource\ResourceInterface;
+use BEAR\Resource\ResourceObject;
 use MyVendor\MyProject\Injector;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -82,12 +83,21 @@ class HaloModuleTest extends TestCase
         $appModule = new class extends AbstractModule {
             protected function configure(): void
             {
-                $this->bind(RenderInterface::class)->to(NullRenderer::class);
+                $this->bind(RenderInterface::class)->toInstance(new class implements RenderInterface {
+                    public function render(ResourceObject $ro): string
+                    {
+                        return '<html><head></head><body>app view</body></html>';
+                    }
+                });
                 $this->bind(AbstractAppMeta::class)->toInstance(new Meta('MyVendor\\MyProject'));
             }
         };
         $renderer = (new RayInjector(new HaloModule($appModule)))->getInstance(RenderInterface::class);
-
         $this->assertInstanceOf(HaloRenderer::class, $renderer);
+
+        $_GET['halo'] = '1';
+        $view = $renderer->render(new FakeHalo());
+
+        $this->assertStringContainsString('app view', $view);
     }
 }

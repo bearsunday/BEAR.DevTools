@@ -34,8 +34,10 @@ use function preg_replace_callback;
 use function rawurlencode;
 use function setcookie;
 use function spl_object_hash;
-use function str_contains;
 use function str_replace;
+use function stripos;
+use function strlen;
+use function substr_replace;
 use function time;
 
 use const ENT_HTML5;
@@ -45,6 +47,7 @@ use const JSON_PRETTY_PRINT;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 use const PHP_SAPI;
+use const PREG_OFFSET_CAPTURE;
 
 final class HaloRenderer implements RenderInterface
 {
@@ -54,7 +57,8 @@ final class HaloRenderer implements RenderInterface
     private const BADGE_INTERCEPTORS = '<span class="halo-badge">Interceptors</span>';
     private const BADGE_PROFILE = '<span class="halo-badge">Profile</span>';
     private const DIV_WELL = '<div style="padding:10px;">';
-    private const BODY_START_TAG = '/<body\b[^>]*>/i';
+    private const HEAD_END_TAG = '</head>';
+    private const BODY_START_TAG = '/<body(?=[\s>\/])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/i';
 
     public function __construct(
         #[Named('original')]
@@ -107,7 +111,8 @@ final class HaloRenderer implements RenderInterface
 
     private function addJsDevTools(string $body): string
     {
-        if (! str_contains($body, '</head>')) {
+        $headEnd = stripos($body, self::HEAD_END_TAG);
+        if ($headEnd === false) {
             return $body;
         }
 
@@ -123,7 +128,7 @@ final class HaloRenderer implements RenderInterface
 
 EOT;
 
-        return str_replace('</head>', "\n{$toolLoad}</head>", $body);
+        return substr_replace($body, "\n{$toolLoad}", $headEnd, 0);
     }
 
     private function addHalo(string $body, ResourceObject $ro, string $templateFile): string
@@ -218,16 +223,14 @@ EOT;
 
     private function insertAfterBodyTag(string $body, string $halo): string
     {
-        $count = 0;
-        $view = preg_replace_callback(
-            self::BODY_START_TAG,
-            static fn (array $match): string => $match[0] . $halo,
-            $body,
-            1,
-            $count,
-        );
+        $headEnd = stripos($body, self::HEAD_END_TAG);
+        if (preg_match(self::BODY_START_TAG, $body, $match, PREG_OFFSET_CAPTURE, $headEnd === false ? 0 : $headEnd) !== 1) {
+            return $halo . $body;
+        }
 
-        return $count === 1 ? (string) $view : $halo . $body;
+        [$tag, $offset] = $match[0];
+
+        return substr_replace($body, $halo, $offset + strlen($tag), 0);
     }
 
     private function getStatus(mixed $body): string

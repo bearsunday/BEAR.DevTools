@@ -10,11 +10,15 @@ use BEAR\Resource\NullRenderer;
 use BEAR\Resource\RenderInterface;
 use BEAR\Resource\ResourceObject;
 use BEAR\Resource\Uri;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\TestCase;
 use Ray\Aop\NullInterceptor;
 use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
+
+use function substr;
+use function substr_count;
 
 class HaloRendererTest extends TestCase
 {
@@ -69,14 +73,30 @@ class HaloRendererTest extends TestCase
         return [$ro, $renderer];
     }
 
-    public function testHaloFollowsBodyTagWithAttributes(): void
+    /** @return array<string, array{string, string}> */
+    public static function bodyTagProvider(): array
+    {
+        return [
+            'attributes' => ['<!doctype html><html><head lang="en"><title>Shop</title></head><body class="shop"><h1>Shop</h1></body></html>', '<body class="shop">'],
+            '> in an attribute' => ['<html><head></head><body data-x="a>b" class="c"><h1>Shop</h1></body></html>', '<body data-x="a>b" class="c">'],
+            '<body> in the head' => ['<html><head><!-- <body> --><script>var t = \'<body class="x">\';</script></head><body><h1>Shop</h1></body></html>', '</head><body>'],
+            'upper case' => ['<HTML><HEAD></HEAD><BODY CLASS=X><H1>Shop</H1></BODY></HTML>', '<BODY CLASS=X>'],
+        ];
+    }
+
+    #[DataProvider('bodyTagProvider')]
+    public function testHaloFollowsBodyTag(string $html, string $bodyTag): void
     {
         $_GET['halo'] = '1';
-        $originalRenderer = new class implements RenderInterface
+        $originalRenderer = new class ($html) implements RenderInterface
         {
+            public function __construct(private readonly string $html)
+            {
+            }
+
             public function render(ResourceObject $ro): string
             {
-                return '<!doctype html><html><head lang="en"><title>Shop</title></head><body class="shop"><h1>Shop</h1></body></html>';
+                return $this->html;
             }
         };
         $renderer = new HaloRenderer($originalRenderer, new TemplateLocator(new Meta('MyVendor\MyProject')));
@@ -84,9 +104,10 @@ class HaloRendererTest extends TestCase
         $ro->uri = new Uri('page://self/shop');
         $view = $renderer->render($ro);
 
-        $this->assertStringStartsWith('<!doctype html>', $view);
-        $this->assertStringContainsString('<body class="shop"><!-- resource:page://self/shop -->', $view);
-        $this->assertStringContainsString('<!-- BEAR.Sunday dev tools -->', $view);
+        $this->assertStringStartsWith(substr($html, 0, 6), $view);
+        $this->assertStringContainsString($bodyTag . '<!-- resource:page://self/shop -->', $view);
+        $this->assertSame(1, substr_count($view, '<!-- resource:page://self/shop -->'));
+        $this->assertSame(1, substr_count($view, '<!-- BEAR.Sunday dev tools -->'));
     }
 
     /** @param array{0:ResourceObject, 1:HaloRenderer} $roRenderer */

@@ -1,11 +1,11 @@
 document.addEventListener('click', function (event) {
     var tab = event.target instanceof Element ? event.target.closest('[data-halo-tab]') : null;
-    if (! tab) {
+    var halo = tab ? tab.closest('.bearsunday') : null;
+    if (! halo) {
         return;
     }
 
     event.preventDefault();
-    var halo = tab.closest('.bearsunday');
     halo.querySelectorAll(':scope > .halo-toolbar [data-halo-tab]').forEach(function (link) {
         link.classList.toggle('halo-tab-active', link === tab);
     });
