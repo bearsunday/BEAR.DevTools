@@ -8,15 +8,22 @@ title: "index follows goIndex link"
 
 Starts at the index page and follows its goIndex link.
 
-- **Story URI**: `page://self/index#link=self:goIndex`
-- **Diagram**: [`flow-greeting`](https://bearsunday.github.io/BEAR.DevTools/stories/alps.json.html?tag=flow-greeting&tagOnly=1&label=title)
+**Diagram**
+
+[`flow-greeting`](https://bearsunday.github.io/BEAR.DevTools/stories/alps.json.html?tag=flow-greeting&tagOnly=1&label=title)
+
+<iframe src="https://bearsunday.github.io/BEAR.DevTools/stories/alps.json.html?tag=flow-greeting&amp;tagOnly=1&amp;label=title&amp;embed=1" title="ALPS Diagram: flow-greeting" loading="lazy" style="display:block;width:100%;height:120px;border:0;margin-bottom:16px"></iframe>
 
 **Flow**
 
 /<br>
 / `200`
 
-<iframe src="https://bearsunday.github.io/BEAR.DevTools/stories/alps.json.html?tag=flow-greeting&amp;tagOnly=1&amp;label=title&amp;embed=1" title="ALPS Diagram: flow-greeting" loading="lazy" style="display:block;width:100%;height:120px;border:0;margin-bottom:16px"></iframe>
+**Story URI**
+
+```text
+page://self/index#link=self:goIndex
+```
 
 <details open markdown="1"><summary>Semantic Log (22 lines)</summary>
 
