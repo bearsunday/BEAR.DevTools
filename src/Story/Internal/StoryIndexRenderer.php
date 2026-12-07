@@ -27,7 +27,8 @@ use const PHP_URL_PATH;
  */
 final class StoryIndexRenderer
 {
-    private const TOP_LEVEL_REQUEST_URI = "/^[├└]── resource_request \S+ '([^']+)'/mu";
+    private const TOP_LEVEL_REQUEST_URI = "/^[├└]── resource_request \S+ '((?:[^']|'\\\\'')+)'/mu";
+    private const POSIX_QUOTED_APOSTROPHE = "'\\''";
 
     public function __construct(
         private readonly string|null $alpsUrlTemplate = null,
@@ -132,7 +133,7 @@ final class StoryIndexRenderer
         $start = $entry['uri'] !== null ? $this->uriPath($entry['uri']) : null;
         $code = $entry['code'];
         $endPath = $code !== null ? $entry['path'] : null;
-        $paths = $this->streePaths($entry['stree'], $start === '/' || $endPath === '/');
+        $paths = $this->streePaths($entry['stree']);
         if ($start === null && $endPath === null) {
             return $this->formatOrphanPaths($paths);
         }
@@ -193,7 +194,7 @@ final class StoryIndexRenderer
     }
 
     /** @return list<string> */
-    private function streePaths(string|null $stree, bool $indexIsRoot): array
+    private function streePaths(string|null $stree): array
     {
         if ($stree === null) {
             return [];
@@ -201,9 +202,9 @@ final class StoryIndexRenderer
 
         preg_match_all(self::TOP_LEVEL_REQUEST_URI, $stree, $matches);
         $paths = [];
-        foreach ($matches[1] as $uri) {
-            $path = $indexIsRoot ? $this->rootPath($this->uriPath($uri)) : $this->uriPath($uri);
-            if ($paths !== [] && end($paths) === $path) {
+        foreach ($matches[1] as $quotedUri) {
+            $path = $this->uriPath(str_replace(self::POSIX_QUOTED_APOSTROPHE, "'", $quotedUri));
+            if ($paths !== [] && $this->rootPath(end($paths)) === $this->rootPath($path)) {
                 continue;
             }
 

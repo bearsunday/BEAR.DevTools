@@ -258,6 +258,10 @@ final class StoryDocsCliTest extends TestCase
             $goldenDir . '/first-item.stree.txt',
             "link_request get 'page://self/'\n├── resource_request get 'page://self/index'\n├── resource_request post 'page://self/save'\n└── close link_response\n",
         );
+        file_put_contents(
+            $goldenDir . '/second.stree.txt',
+            "link_request get 'page://self/b'\n├── resource_request get 'page://self/b'\n├── resource_request get 'page://self/o'\\''reilly' ← tests/Story/LinkStories.php:12\n└── resource_request get 'page://self/b'\n",
+        );
 
         $result = $this->runCli([
             '--out=' . $outDir,
@@ -274,7 +278,7 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString('| **flow-b** [↗](https://example.test/a.html?tag=flow-b&noembed=0#diagram "ALPS Diagram") | |', $index);
         $firstRow = '| [first \\[item\\]](first-item.md) | `/` → `/save` (1) → `200 /items[0]` |';
         $this->assertSame(1, substr_count($index, $firstRow), $index);
-        $this->assertStringContainsString('| [second](second.md) | `/b` → `200 /b` |', $index);
+        $this->assertStringContainsString("| [second](second.md) | `/b` → `/o'reilly` (1) → `200 /b` |", $index);
 
         $page = (string) file_get_contents($outDir . '/first-item.md');
         $this->assertStringContainsString('<iframe src="https://example.test/a.html?tag=2024&amp;noembed=0&amp;embed=1#diagram" title="ALPS Diagram: 2024"', $page);
@@ -401,6 +405,13 @@ final class StoryDocsCliTest extends TestCase
                         'body' => [],
                         'flow' => 'f',
                     ],
+                    'root alias in between' => [
+                        'uri' => 'page://self/a#link=self:goIndex,self:goRoot,self:goB',
+                        'code' => 200,
+                        'path' => '/b',
+                        'body' => [],
+                        'flow' => 'f',
+                    ],
                 ];
             }
         }
@@ -412,6 +423,10 @@ final class StoryDocsCliTest extends TestCase
         file_put_contents(
             $goldenDir . '/root-to-index.stree.txt',
             "link_request get 'page://self/'\n├── resource_request get 'page://self/index'\n├── resource_request get 'page://self/x'\n└── resource_request get 'page://self/index'\n",
+        );
+        file_put_contents(
+            $goldenDir . '/root-alias-in-between.stree.txt',
+            "link_request get 'page://self/a'\n├── resource_request get 'page://self/a'\n├── resource_request get 'page://self/index'\n├── resource_request get 'page://self/'\n└── resource_request get 'page://self/b'\n",
         );
 
         $result = $this->runCli([
@@ -426,6 +441,7 @@ final class StoryDocsCliTest extends TestCase
         $index = (string) file_get_contents($outDir . '/index.md');
         $this->assertStringContainsString('| [index to root](index-to-root.md) | `/index` → `/middle` (1) → `200 /` |', $index);
         $this->assertStringContainsString('| [root to index](root-to-index.md) | `/` → `/x` (1) → `200 /index` |', $index);
+        $this->assertStringContainsString('| [root alias in between](root-alias-in-between.md) | `/a` → `/index` (1) → `200 /b` |', $index);
         $page = (string) file_get_contents($outDir . '/index-to-root.md');
         $this->assertStringContainsString('<iframe src="https://example.test/a.html?tag=f&amp;return=/help?embed=1&amp;embed=1" title="ALPS Diagram: f"', $page);
 
