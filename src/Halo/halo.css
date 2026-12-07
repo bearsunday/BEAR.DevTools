@@ -1,0 +1,28 @@
+.bearsunday { position: relative; }
+.bearsunday > .halo-frame { position: relative; }
+.bearsunday > .halo-frame::before {
+    position: absolute; inset: 0; content: ""; pointer-events: none; z-index: 9999;
+    box-shadow: inset 0 0 0 4px rgba(113, 135, 164, .3);
+}
+.halo-toolbar {
+    position: absolute; top: 0; left: 0; z-index: 10000;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 1px; max-width: 100%; box-sizing: border-box; padding: 3px 5px;
+    background: rgba(255, 255, 255, .9); border-radius: 0 0 6px 0;
+    font: 11px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: #333; letter-spacing: normal; text-align: left;
+}
+.halo-toolbar .halo-uri { margin-right: 3px; padding: 1px 6px; border-radius: 3px; background: #38b44a; color: #fff; }
+.halo-toolbar a { padding: 1px 5px; border-radius: 3px; color: #333; text-decoration: none; }
+.halo-toolbar a:hover, .halo-toolbar a.halo-tab-active { background: rgba(113, 135, 164, .22); }
+.halo-toolbar .halo-edit { display: flex; gap: 1px; margin-left: 3px; padding-left: 4px; border-left: 1px solid rgba(0, 0, 0, .15); }
+.halo-toolbar .halo-disabled { padding: 1px 5px; color: #bbb; }
+.halo-pane { display: none; }
+.halo-pane.halo-pane-active { display: block; }
+.halo-tab-wrap {
+    padding: 36px 24px 24px; background: #fff; color: #333; text-align: left;
+    font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+.halo-tab-wrap pre { margin: 8px 0 0; padding: 12px; overflow: auto; border-radius: 4px; background: #f6f8fa; white-space: pre-wrap; font: 12px/1.5 Menlo, Consolas, monospace; }
+.halo-tab-wrap ul { margin: 0; padding-left: 20px; }
+.halo-tab-wrap a { color: #2a6ab0; }
+.halo-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #3a87ad; color: #fff; font-size: 11px; }

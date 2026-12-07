@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>{{ title }}</title>
+    <style>
+        body.shop { background: #f6f3ee; color: #2b2b2b; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; margin: 0; }
+        .shop-header { display: flex; align-items: center; justify-content: space-between; padding: 30px 40px 22px; background: #2b2118; color: #f6f3ee; }
+        .shop-header .brand { font-size: 22px; font-weight: 700; letter-spacing: .02em; }
+        .shop-header nav span { margin-left: 28px; font-size: 14px; opacity: .85; }
+        .shop-main { display: grid; grid-template-columns: 2fr 1fr; gap: 28px; padding: 28px 36px 36px; }
+        .shop-side { display: flex; flex-direction: column; gap: 28px; }
+        .panel { background: #fff; border-radius: 10px; padding: 34px 22px 22px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+        .panel h2 { margin: 0 0 16px; font-size: 17px; font-weight: 700; color: #2b2118; }
+        .products { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .product { border: 1px solid #eee6dc; border-radius: 8px; overflow: hidden; }
+        .product .swatch { height: 56px; }
+        .product .info { padding: 12px 14px; }
+        .product .name { font-weight: 600; font-size: 15px; }
+        .product .note { color: #7a6e64; font-size: 13px; margin: 4px 0 10px; }
+        .product .row { display: flex; justify-content: space-between; align-items: center; }
+        .product .price { font-weight: 700; }
+        .product .add { background: #c8553d; color: #fff; border-radius: 4px; padding: 4px 10px; font-size: 12px; }
+        .cart-line, .news-line { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0ebe4; font-size: 14px; }
+        .cart-total { display: flex; justify-content: space-between; padding-top: 12px; font-weight: 700; }
+        .news-line .date { color: #9a8f86; margin-right: 12px; white-space: nowrap; }
+    </style>
+</head>
+<body class="shop">
+<header class="shop-header">
+    <div class="brand">{{ title }}</div>
+    <nav><span>Beans</span><span>Subscriptions</span><span>About</span></nav>
+</header>
+<main class="shop-main">
+    {{ products|raw }}
+    <div class="shop-side">
+        {{ cart|raw }}
+        {{ news|raw }}
+    </div>
+</main>
+</body>
+</html>
