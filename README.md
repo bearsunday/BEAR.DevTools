@@ -146,29 +146,9 @@ Content-Type: application/hal+json
 
 ### Halo Module - Resource Development Inspector
 
-The Halo module provides a visual development interface that appears around HTML representations of resources, offering detailed information about the resource being rendered.
+![Halo frames around a page and the app resources embedded in it](docs/images/halo.png)
 
-> **Note**: The Halo concept is inspired by the [Seaside](http://www.seaside.st/) Smalltalk web framework, which pioneered this approach to visual web development debugging.
-
-**Features:**
-- Resource status and metadata display
-- Interceptor chain visualization
-- Direct links to resource class and template editors
-- Request/response analysis
-- Performance profiling integration
-
-```php
-use BEAR\Dev\Halo\HaloModule;
-use Ray\Di\AbstractModule;
-
-class DevModule extends AbstractModule
-{
-    protected function configure(): void
-    {
-        $this->install(new HaloModule($this));
-    }
-}
-```
+Halo frames every HTML resource where it renders, so you can see how a page is composed of app resources and inspect each one's state, view, interceptors and source in place. Install `HaloModule` in your dev module and open a page with `?halo=1`; see [llms.txt](docs/llms.txt) for details and a runnable sample.
 
 ---
 
