@@ -83,11 +83,12 @@ final class StoryPageRenderer
         }
 
         if ($entry['code'] !== null && $entry['path'] !== null) {
-            $meta[] = sprintf('- **End state**: `%d` `%s`', $entry['code'], $entry['path']);
+            $meta[] = sprintf('- **End**: `%d %s`', $entry['code'], $entry['path']);
         }
 
         if ($entry['flows'] !== []) {
-            $meta[] = '- **Flow**: ' . $this->renderFlows($entry['flows']);
+            $label = $this->alpsUrlTemplate !== null && $this->alpsUrlTemplate !== '' ? 'Diagram' : 'Flow';
+            $meta[] = sprintf('- **%s**: %s', $label, $this->renderFlows($entry['flows']));
         }
 
         if ($meta !== []) {

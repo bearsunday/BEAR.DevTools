@@ -5,8 +5,8 @@
 Starts at the index page and follows its goIndex link.
 
 - **Story URI**: `page://self/index#link=self:goIndex`
-- **End state**: `200` `/index`
-- **Flow**: [`flow-greeting`](https://bearsunday.github.io/BEAR.DevTools/stories/alps.json.html?tag=flow-greeting&tagOnly=1&label=title)
+- **End**: `200 /index`
+- **Diagram**: [`flow-greeting`](https://bearsunday.github.io/BEAR.DevTools/stories/alps.json.html?tag=flow-greeting&tagOnly=1&label=title)
 
 <details open markdown="1"><summary>Semantic Log (22 lines)</summary>
 

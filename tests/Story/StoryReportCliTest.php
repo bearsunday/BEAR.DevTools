@@ -126,19 +126,17 @@ final class StoryReportCliTest extends TestCase
         $this->assertFileExists($outDir . '/orphan-story.md');
 
         $index = (string) file_get_contents($outDir . '/index.md');
-        $this->assertStringContainsString('2 stories · 2 flows (2 Semantic, 1 HTTP (API), 1 HTTP (HTML))', $index);
-        $this->assertStringContainsString('- [`flow-create`](#flow-create) (1)', $index);
-        $this->assertStringContainsString('- [Untagged](#untagged) (1)', $index);
-        $this->assertStringContainsString('[ALPS Diagram](https://example.test/alps.json.html?tag=flow-create&tagOnly=1)', $index);
-        $this->assertStringContainsString('[問い合わせに受付番号が返る](問い合わせに受付番号が返る.md)', $index);
-        $this->assertStringContainsString('[orphan-story](orphan-story.md)', $index);
+        $this->assertStringContainsString('2 stories (2 Semantic, 1 HTTP (API), 1 HTTP (HTML))', $index);
+        $this->assertStringContainsString('| Story | Start | End | Diagram | Records |', $index);
+        $this->assertStringContainsString('| [問い合わせに受付番号が返る](問い合わせに受付番号が返る.md) | `/form` | `200 /item` | [`flow-create`](https://example.test/alps.json.html?tag=flow-create&tagOnly=1), [`flow-view`](https://example.test/alps.json.html?tag=flow-view&tagOnly=1) | Semantic, HTTP (API), HTTP (HTML) |', $index);
+        $this->assertStringContainsString('| [orphan-story](orphan-story.md) |  |  |  | Semantic |', $index);
 
         $page = (string) file_get_contents($outDir . '/問い合わせに受付番号が返る.md');
         $this->assertTrue(str_starts_with($page, "# 問い合わせに受付番号が返る\n\n[← Story Report](index.md)\n"));
         $this->assertStringContainsString('Creates an item and views its detail page.', $page);
         $this->assertStringContainsString('- **Story URI**: `page://self/form#link=self:doCreate`', $page);
-        $this->assertStringContainsString('- **End state**: `200` `/item`', $page);
-        $this->assertStringContainsString('- **Flow**: [`flow-create`](https://example.test/alps.json.html?tag=flow-create&tagOnly=1), [`flow-view`](https://example.test/alps.json.html?tag=flow-view&tagOnly=1)', $page);
+        $this->assertStringContainsString('- **End**: `200 /item`', $page);
+        $this->assertStringContainsString('- **Diagram**: [`flow-create`](https://example.test/alps.json.html?tag=flow-create&tagOnly=1), [`flow-view`](https://example.test/alps.json.html?tag=flow-view&tagOnly=1)', $page);
         $this->assertStringContainsString('<details open markdown="1"><summary>Semantic Log (2 lines)</summary>', $page);
         $this->assertStringContainsString('<details markdown="1"><summary>HTTP Log (API, 1 request)</summary>', $page);
         $this->assertStringContainsString("curl -s -i 'http://127.0.0.1:50000/form'", $page);
@@ -197,8 +195,8 @@ final class StoryReportCliTest extends TestCase
         $index = (string) file_get_contents($outDir . '/index.md');
         $this->assertStringContainsString('1 story (1 Semantic, 1 HTTP (API))', $index);
         $this->assertStringNotContainsString('HTML', $index);
-        $this->assertStringContainsString('| Story | End state | Description |', $index);
-        $this->assertStringNotContainsString('## Untagged', $index);
+        $this->assertStringContainsString('| Story | Start | End |', $index);
+        $this->assertStringContainsString('| [index follows goIndex link](index-follows-goindex-link.md) | `/index` | `200 /index` |', $index);
     }
 
     public function testRejectsReservedIndexSlugCollision(): void
