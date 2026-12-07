@@ -9,6 +9,7 @@ title: "index follows goIndex link"
 Starts at the index page and follows its goIndex link.
 
 - **Story URI**: `page://self/index#link=self:goIndex`
+- **Start**: `/index`
 - **End**: `200 /index`
 - **Diagram**: [`flow-greeting`](https://bearsunday.github.io/BEAR.DevTools/stories/alps.json.html?tag=flow-greeting&tagOnly=1&label=title)
 

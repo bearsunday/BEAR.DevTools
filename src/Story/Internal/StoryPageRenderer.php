@@ -6,7 +6,9 @@ namespace BEAR\Dev\Story\Internal;
 
 use function array_map;
 use function implode;
+use function is_string;
 use function max;
+use function parse_url;
 use function preg_match_all;
 use function rawurlencode;
 use function rtrim;
@@ -15,6 +17,8 @@ use function str_repeat;
 use function str_replace;
 use function strlen;
 use function substr_count;
+
+use const PHP_URL_PATH;
 
 /**
  * @psalm-import-type ReportEntry from StoryReport
@@ -99,6 +103,10 @@ final class StoryPageRenderer
         $meta = [];
         if ($entry['uri'] !== null && strlen($entry['uri']) <= self::MAX_INLINE_URI_LENGTH) {
             $meta[] = '- **Story URI**: `' . $entry['uri'] . '`';
+        }
+
+        if ($entry['uri'] !== null) {
+            $meta[] = '- **Start**: `' . self::startPath($entry['uri']) . '`';
         }
 
         if ($entry['code'] !== null && $entry['path'] !== null) {
@@ -188,6 +196,13 @@ final class StoryPageRenderer
     private static function plural(int $count, string $singular, string $plural): string
     {
         return sprintf('%d %s', $count, $count === 1 ? $singular : $plural);
+    }
+
+    private static function startPath(string $uri): string
+    {
+        $path = parse_url($uri, PHP_URL_PATH);
+
+        return is_string($path) && $path !== '' ? $path : '/';
     }
 
     private static function yamlQuote(string $value): string

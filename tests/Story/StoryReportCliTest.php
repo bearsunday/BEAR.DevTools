@@ -136,6 +136,7 @@ final class StoryReportCliTest extends TestCase
         $this->assertTrue(str_starts_with($page, "---\ntitle: \"問い合わせに受付番号が返る\"\n---\n\n# 問い合わせに受付番号が返る\n\n[← Story Report](index.md)\n"));
         $this->assertStringContainsString('Creates an item and views its detail page.', $page);
         $this->assertStringContainsString('- **Story URI**: `page://self/form#link=self:doCreate`', $page);
+        $this->assertStringContainsString('- **Start**: `/form`', $page);
         $this->assertStringContainsString('- **End**: `200 /item`', $page);
         $this->assertStringContainsString('- **Diagram**: [`flow-create`](https://example.test/alps.json.html?tag=flow-create&tagOnly=1), [`flow-view`](https://example.test/alps.json.html?tag=flow-view&tagOnly=1)', $page);
         $this->assertStringContainsString('<details open markdown="1"><summary>Semantic Log (2 lines)</summary>', $page);
