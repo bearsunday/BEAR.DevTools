@@ -34,6 +34,10 @@ final class StoryPageRenderer
     public function render(array $entry): string
     {
         $lines = [
+            '---',
+            'title: ' . self::yamlQuote($entry['title']),
+            '---',
+            '',
             '# ' . $entry['title'],
             '',
             '[← Story Report](index.md)',
@@ -184,5 +188,10 @@ final class StoryPageRenderer
     private static function plural(int $count, string $singular, string $plural): string
     {
         return sprintf('%d %s', $count, $count === 1 ? $singular : $plural);
+    }
+
+    private static function yamlQuote(string $value): string
+    {
+        return '"' . str_replace(['\\', '"', "\r\n", "\n", "\r"], ['\\\\', '\\"', ' ', ' ', ' '], $value) . '"';
     }
 }

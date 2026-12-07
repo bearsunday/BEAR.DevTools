@@ -1,3 +1,7 @@
+---
+title: "index follows goIndex link"
+---
+
 # index follows goIndex link
 
 [← Story Report](index.md)

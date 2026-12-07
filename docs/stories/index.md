@@ -1,3 +1,7 @@
+---
+title: "Story Report"
+---
+
 # Story Report
 
 1 story (1 Semantic, 1 HTTP (API), 1 HTTP (HTML))

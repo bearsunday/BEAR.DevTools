@@ -126,13 +126,14 @@ final class StoryReportCliTest extends TestCase
         $this->assertFileExists($outDir . '/orphan-story.md');
 
         $index = (string) file_get_contents($outDir . '/index.md');
+        $this->assertTrue(str_starts_with($index, "---\ntitle: \"Story Report\"\n---\n\n# Story Report\n"));
         $this->assertStringContainsString('2 stories (2 Semantic, 1 HTTP (API), 1 HTTP (HTML))', $index);
         $this->assertStringContainsString('| Story | Start | End | Diagram | Records |', $index);
         $this->assertStringContainsString('| [問い合わせに受付番号が返る](問い合わせに受付番号が返る.md) | `/form` | `200 /item` | [`flow-create`](https://example.test/alps.json.html?tag=flow-create&tagOnly=1), [`flow-view`](https://example.test/alps.json.html?tag=flow-view&tagOnly=1) | Semantic, HTTP (API), HTTP (HTML) |', $index);
         $this->assertStringContainsString('| [orphan-story](orphan-story.md) |  |  |  | Semantic |', $index);
 
         $page = (string) file_get_contents($outDir . '/問い合わせに受付番号が返る.md');
-        $this->assertTrue(str_starts_with($page, "# 問い合わせに受付番号が返る\n\n[← Story Report](index.md)\n"));
+        $this->assertTrue(str_starts_with($page, "---\ntitle: \"問い合わせに受付番号が返る\"\n---\n\n# 問い合わせに受付番号が返る\n\n[← Story Report](index.md)\n"));
         $this->assertStringContainsString('Creates an item and views its detail page.', $page);
         $this->assertStringContainsString('- **Story URI**: `page://self/form#link=self:doCreate`', $page);
         $this->assertStringContainsString('- **End**: `200 /item`', $page);
@@ -197,6 +198,48 @@ final class StoryReportCliTest extends TestCase
         $this->assertStringNotContainsString('HTML', $index);
         $this->assertStringContainsString('| Story | Start | End |', $index);
         $this->assertStringContainsString('| [index follows goIndex link](index-follows-goindex-link.md) | `/index` | `200 /index` |', $index);
+    }
+
+    public function testEscapesYamlSpecialCharsInFrontMatterTitle(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $outDir = $this->tempDir . '/out';
+        mkdir($goldenDir, 0777, true);
+
+        $class = 'YamlTitleStories_' . bin2hex(random_bytes(4));
+        $storiesFile = $this->tempDir . '/' . $class . '.php';
+        file_put_contents($storiesFile, <<<PHP
+        <?php
+
+        declare(strict_types=1);
+
+        namespace BEAR\\Dev\\Story\\Fixture;
+
+        final class {$class}
+        {
+            public static function stories(): array
+            {
+                return [
+                    'checkout: "guest" \\\\ flow' => [
+                        'uri' => 'page://self/cart',
+                        'code' => 200,
+                        'path' => '/cart',
+                        'body' => [],
+                    ],
+                ];
+            }
+        }
+        PHP);
+
+        $result = $this->runCli([
+            '--out=' . $outDir,
+            '--stories=' . $storiesFile,
+            '--golden=' . $goldenDir,
+        ]);
+
+        $this->assertSame(0, $result['exit'], $result['output']);
+        $page = (string) file_get_contents($outDir . '/checkout-guest-flow.md');
+        $this->assertTrue(str_starts_with($page, "---\ntitle: \"checkout: \\\"guest\\\" \\\\ flow\"\n---\n\n# checkout: \"guest\" \\ flow\n"));
     }
 
     public function testRejectsReservedIndexSlugCollision(): void

@@ -44,6 +44,10 @@ final class StoryIndexRenderer
 
         $headers = $this->tableHeaders($columns);
         $lines = [
+            '---',
+            'title: "Story Report"',
+            '---',
+            '',
             '# Story Report',
             '',
             self::renderSummaryLine($entries),

@@ -1,6 +1,6 @@
 title: BEAR.DevTools
 description: Development tools and utilities for BEAR.Sunday framework applications
-theme: minima
+theme: jekyll-theme-primer
 plugins:
   - jekyll-feed
   - jekyll-sitemap
