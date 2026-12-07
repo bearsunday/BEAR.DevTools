@@ -31,6 +31,12 @@
       .markdown-body table:has(a[title="ALPS Diagram"]) tr:has(> td:first-child > strong:first-child) > td:last-child {
         border-left: 0;
       }
+      @media (min-width: 768px) {
+        .markdown-body table:has(a[title="ALPS Diagram"]) td:last-child code {
+          display: inline-block;
+          max-width: 100%;
+        }
+      }
     </style>
   </head>
   <body>
