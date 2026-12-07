@@ -29,6 +29,7 @@ use function json_decode;
 use function json_encode;
 use function number_format;
 use function preg_match;
+use function preg_match_all;
 use function preg_replace;
 use function preg_replace_callback;
 use function rawurlencode;
@@ -48,6 +49,7 @@ use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 use const PHP_SAPI;
 use const PREG_OFFSET_CAPTURE;
+use const PREG_SET_ORDER;
 
 final class HaloRenderer implements RenderInterface
 {
@@ -58,7 +60,9 @@ final class HaloRenderer implements RenderInterface
     private const BADGE_PROFILE = '<span class="halo-badge">Profile</span>';
     private const DIV_WELL = '<div style="padding:10px;">';
     private const HEAD_END_TAG = '</head>';
-    private const BODY_START_TAG = '/<body(?=[\s>\/])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/i';
+
+    /** Comments and scripts are matched so that a `<body` inside them is passed over */
+    private const BODY_START_TAG = '/<!--.*?(?:-->|\z)|<script\b.*?(?:<\/script\s*>|\z)|(?P<body><body(?=[\s>\/])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>)/is';
 
     public function __construct(
         #[Named('original')]
@@ -224,13 +228,16 @@ EOT;
     private function insertAfterBodyTag(string $body, string $halo): string
     {
         $headEnd = stripos($body, self::HEAD_END_TAG);
-        if (preg_match(self::BODY_START_TAG, $body, $match, PREG_OFFSET_CAPTURE, $headEnd === false ? 0 : $headEnd) !== 1) {
-            return $halo . $body;
+        preg_match_all(self::BODY_START_TAG, $body, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE, $headEnd === false ? 0 : $headEnd);
+        foreach ($matches as $match) {
+            if (isset($match['body']) && $match['body'][1] >= 0) {
+                [$tag, $offset] = $match['body'];
+
+                return substr_replace($body, $halo, $offset + strlen($tag), 0);
+            }
         }
 
-        [$tag, $offset] = $match[0];
-
-        return substr_replace($body, $halo, $offset + strlen($tag), 0);
+        return $halo . $body;
     }
 
     private function getStatus(mixed $body): string

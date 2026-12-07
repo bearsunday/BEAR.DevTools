@@ -80,6 +80,8 @@ class HaloRendererTest extends TestCase
             'attributes' => ['<!doctype html><html><head lang="en"><title>Shop</title></head><body class="shop"><h1>Shop</h1></body></html>', '<body class="shop">'],
             '> in an attribute' => ['<html><head></head><body data-x="a>b" class="c"><h1>Shop</h1></body></html>', '<body data-x="a>b" class="c">'],
             '<body> in the head' => ['<html><head><!-- <body> --><script>var t = \'<body class="x">\';</script></head><body><h1>Shop</h1></body></html>', '</head><body>'],
+            '<body> in a comment after the head' => ['<html><head></head><!-- <body class="preview"> --><body><h1>Shop</h1></body></html>', '--><body>'],
+            '<body> in a script after the head' => ['<html><head></head><script>var s = \'<body class="preview">\';</script><body><h1>Shop</h1></body></html>', '</script><body>'],
             'upper case' => ['<HTML><HEAD></HEAD><BODY CLASS=X><H1>Shop</H1></BODY></HTML>', '<BODY CLASS=X>'],
         ];
     }
