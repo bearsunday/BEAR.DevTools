@@ -2,9 +2,9 @@
 title: "index follows goIndex link"
 ---
 
-# index follows goIndex link
+[Story Report](index.md)
 
-[← Story Report](index.md)
+# index follows goIndex link
 
 Starts at the index page and follows its goIndex link.
 

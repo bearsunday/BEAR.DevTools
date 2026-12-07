@@ -133,7 +133,7 @@ final class StoryReportCliTest extends TestCase
         $this->assertStringContainsString('| [orphan-story](orphan-story.md) |  |  |  | Semantic |', $index);
 
         $page = (string) file_get_contents($outDir . '/問い合わせに受付番号が返る.md');
-        $this->assertTrue(str_starts_with($page, "---\ntitle: \"問い合わせに受付番号が返る\"\n---\n\n# 問い合わせに受付番号が返る\n\n[← Story Report](index.md)\n"));
+        $this->assertTrue(str_starts_with($page, "---\ntitle: \"問い合わせに受付番号が返る\"\n---\n\n[Story Report](index.md)\n\n# 問い合わせに受付番号が返る\n"));
         $this->assertStringContainsString('Creates an item and views its detail page.', $page);
         $this->assertStringContainsString('- **Story URI**: `page://self/form#link=self:doCreate`', $page);
         $this->assertStringContainsString('- **Start**: `/form`', $page);
@@ -240,7 +240,7 @@ final class StoryReportCliTest extends TestCase
 
         $this->assertSame(0, $result['exit'], $result['output']);
         $page = (string) file_get_contents($outDir . '/checkout-guest-flow.md');
-        $this->assertTrue(str_starts_with($page, "---\ntitle: \"checkout: \\\"guest\\\" \\\\ flow\"\n---\n\n# checkout: \"guest\" \\ flow\n"));
+        $this->assertTrue(str_starts_with($page, "---\ntitle: \"checkout: \\\"guest\\\" \\\\ flow\"\n---\n\n[Story Report](index.md)\n\n# checkout: \"guest\" \\ flow\n"));
     }
 
     public function testRejectsReservedIndexSlugCollision(): void

@@ -42,9 +42,9 @@ final class StoryPageRenderer
             'title: ' . self::yamlQuote($entry['title']),
             '---',
             '',
-            '# ' . $entry['title'],
+            '[Story Report](index.md)',
             '',
-            '[← Story Report](index.md)',
+            '# ' . $entry['title'],
             '',
         ];
         if ($entry['description'] !== '') {
