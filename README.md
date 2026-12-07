@@ -41,13 +41,13 @@ final class Stories
     public static function followable(): array
     {
         return [
-            'index follows goIndex link' => [
-                'uri' => 'page://self/index#link=self:goIndex',
+            'guest adds a product to the cart' => [
+                'uri' => 'page://self/#link=self:goProductList?nameKeyword=coffee,self:goProduct?productCode=bean-001,self:doAddCartItem?quantity=1',
                 'code' => 200,
-                'path' => '/index',
-                'body' => ['greeting' => 'Hello BEAR'],
-                'description' => 'Starts at the index page and follows its goIndex link.',
-                'flow' => 'flow-greeting',
+                'path' => '/cart',
+                'body' => ['itemCount' => 1],
+                'description' => 'Searches for a product, opens its detail page, and adds it to the cart.',
+                'flow' => 'flow-customer-purchase',
             ],
         ];
     }
@@ -62,7 +62,7 @@ When a golden snapshot is missing or differs, `assertStory()` writes the receive
 
 ```bash
 vendor/bin/story-accept           # promote all received snapshots
-vendor/bin/story-accept goindex   # promote matching snapshots only
+vendor/bin/story-accept cart      # promote matching snapshots only
 
 vendor/bin/story-report \
   --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title'
