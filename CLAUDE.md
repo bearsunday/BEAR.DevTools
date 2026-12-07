@@ -90,6 +90,7 @@ src/
 │   ├── StoryResource.php      # In-process ResourceInterface with a per-process Ray.Di tmp dir
 │   ├── Exception/             # InvalidStoryNameException, StoryException
 │   └── Internal/
+│       ├── DeclaredClasses.php    # Extracts declared class names from a PHP file via tokenizer (internal)
 │       ├── GoldenFiles.php        # Manages golden/received *.stree.txt files and log slugs (internal)
 │       ├── StoryIndexRenderer.php # Renders docs/stories/index.md (internal)
 │       ├── StoryLoader.php        # Loads Stories.php DataProvider metadata for story-report (internal)
