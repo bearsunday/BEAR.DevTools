@@ -125,7 +125,9 @@ if ($alpsUrl !== null && ! str_contains($alpsUrl, '{flow}')) {
 $alpsEmbedUrl = null;
 if ($alpsEmbed && $alpsUrl !== null) {
     [$beforeFragment, $fragment] = array_pad(explode('#', $alpsUrl, 2), 2, null);
-    $alpsEmbedUrl = preg_match('/[?&]embed=/', $beforeFragment) === 1
+    $query = explode('?', $beforeFragment, 2)[1] ?? '';
+    $hasEmbedParam = preg_match('/(?:^|&)embed(?:[=&]|$)/', $query) === 1;
+    $alpsEmbedUrl = $hasEmbedParam
         ? $alpsUrl
         : $beforeFragment . (str_contains($beforeFragment, '?') ? '&' : '?') . 'embed=1' . ($fragment === null ? '' : '#' . $fragment);
 }

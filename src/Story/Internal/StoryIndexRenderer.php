@@ -6,6 +6,7 @@ namespace BEAR\Dev\Story\Internal;
 
 use function array_pop;
 use function array_shift;
+use function array_slice;
 use function count;
 use function end;
 use function implode;
@@ -136,17 +137,27 @@ final class StoryIndexRenderer
             return $this->formatOrphanPaths($paths);
         }
 
-        if ($paths !== [] && $paths[0] === $start) {
+        $end = $code !== null && $endPath !== null ? sprintf('%d %s', $code, $endPath) : null;
+
+        return $this->formatFlowParts($start, $this->trimEndpoints($paths, $start, $endPath), $end);
+    }
+
+    /**
+     * @param list<string> $paths
+     *
+     * @return list<string>
+     */
+    private function trimEndpoints(array $paths, string|null $start, string|null $endPath): array
+    {
+        if ($start !== null && $this->rootPath($paths[0] ?? '') === $this->rootPath($start)) {
             array_shift($paths);
         }
 
-        if ($paths !== [] && end($paths) === $endPath) {
+        if ($endPath !== null && $this->rootPath(array_slice($paths, -1)[0] ?? '') === $this->rootPath($endPath)) {
             array_pop($paths);
         }
 
-        $end = $code !== null && $endPath !== null ? sprintf('%d %s', $code, $endPath) : null;
-
-        return $this->formatFlowParts($start, $paths, $end);
+        return $paths;
     }
 
     /** @param list<string> $paths */
@@ -171,8 +182,7 @@ final class StoryIndexRenderer
         }
 
         if ($middle !== []) {
-            $extra = count($middle) > 1 ? sprintf(' (+%d)', count($middle) - 1) : '';
-            $parts[] = $this->codeSpan($middle[0]) . $extra;
+            $parts[] = sprintf('%s (%d)', $this->codeSpan($middle[0]), count($middle));
         }
 
         if ($end !== null) {
@@ -192,11 +202,7 @@ final class StoryIndexRenderer
         preg_match_all(self::TOP_LEVEL_REQUEST_URI, $stree, $matches);
         $paths = [];
         foreach ($matches[1] as $uri) {
-            $path = $this->uriPath($uri);
-            if ($indexIsRoot && $path === '/index') {
-                $path = '/';
-            }
-
+            $path = $indexIsRoot ? $this->rootPath($this->uriPath($uri)) : $this->uriPath($uri);
             if ($paths !== [] && end($paths) === $path) {
                 continue;
             }
@@ -212,6 +218,12 @@ final class StoryIndexRenderer
         $path = parse_url($uri, PHP_URL_PATH);
 
         return is_string($path) && $path !== '' ? $path : '/';
+    }
+
+    /** A request to `/` runs the `/index` resource. */
+    private function rootPath(string $path): string
+    {
+        return $path === '/index' ? '/' : $path;
     }
 
     /** Inside a code span a backslash shows as-is, except before `|` in a table cell. */

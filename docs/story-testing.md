@@ -229,6 +229,13 @@ addEventListener('message', (e) => {
 </script>
 ```
 
+`index.md` is plain GFM, so column widths come from your layout. To widen the Story column and shade the flow rows of an index generated with `--alps-url`, add:
+
+```css
+.markdown-body table:has(a[title="ALPS Diagram"]) th:first-child { width: 55%; }
+.markdown-body table:has(a[title="ALPS Diagram"]) tr:has(> td:first-child > strong:first-child) { background: #f6f8fa; }
+```
+
 ## Golden Snapshots & `story-accept`
 
 ### Why Approval Testing (`story-accept`)?

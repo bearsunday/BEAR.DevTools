@@ -15,13 +15,16 @@
         border-radius: 6px;
         background: #ffffff;
       }
-      .markdown-body table tr:has(> td:first-child > strong:first-child) {
+      .markdown-body table:has(a[title="ALPS Diagram"]) th:first-child {
+        width: 55%;
+      }
+      .markdown-body table:has(a[title="ALPS Diagram"]) tr:has(> td:first-child > strong:first-child) {
         background: #f6f8fa;
       }
-      .markdown-body table tr:has(> td:first-child > strong:first-child) > td:first-child {
+      .markdown-body table:has(a[title="ALPS Diagram"]) tr:has(> td:first-child > strong:first-child) > td:first-child {
         border-right: 0;
       }
-      .markdown-body table tr:has(> td:first-child > strong:first-child) > td:last-child {
+      .markdown-body table:has(a[title="ALPS Diagram"]) tr:has(> td:first-child > strong:first-child) > td:last-child {
         border-left: 0;
       }
     </style>

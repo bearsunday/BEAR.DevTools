@@ -138,9 +138,9 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString('Story (2) · Flow (2)', $index);
         $this->assertStringContainsString("| Story | Flow |\n| --- | --- |", $index);
         $this->assertStringContainsString('| **flow-create** [↗](https://example.test/alps.json.html?tag=flow-create&tagOnly=1 "ALPS Diagram") | |', $index);
-        $this->assertStringContainsString('| [問い合わせに受付番号が返る](問い合わせに受付番号が返る.md) | `/form` → `/confirm` (+1) → `200 /item` |', $index);
+        $this->assertStringContainsString('| [問い合わせに受付番号が返る](問い合わせに受付番号が返る.md) | `/form` → `/confirm` (2) → `200 /item` |', $index);
         $this->assertStringContainsString('| **Untagged** | |', $index);
-        $this->assertStringContainsString('| [orphan-story](orphan-story.md) | `/a` → `/b` → `/c` |', $index);
+        $this->assertStringContainsString('| [orphan-story](orphan-story.md) | `/a` → `/b` (1) → `/c` |', $index);
 
         $page = (string) file_get_contents($outDir . '/問い合わせに受付番号が返る.md');
         $this->assertTrue(str_starts_with($page, "---\ntitle: \"問い合わせに受付番号が返る\"\n---\n\n[Story Docs](index.md)\n\n# 問い合わせに受付番号が返る\n"));
@@ -213,7 +213,7 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringNotContainsString('Flow (', $index);
         $this->assertStringContainsString("| Story | Flow |\n| --- | --- |", $index);
         $this->assertStringNotContainsString('**Untagged**', $index);
-        $this->assertStringContainsString('| [index follows goIndex link](index-follows-goindex-link.md) | `/index` → `/middle` → `200 /index` |', $index);
+        $this->assertStringContainsString('| [index follows goIndex link](index-follows-goindex-link.md) | `/index` → `/middle` (1) → `200 /index` |', $index);
     }
 
     public function testFlowColumnKeepsUnmatchedPathsAndFlowIdsStayStrings(): void
@@ -272,7 +272,7 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString('Story (2) · Flow (2)', $index);
         $this->assertStringContainsString('| **2024** [↗](https://example.test/a.html?tag=2024&noembed=0#diagram "ALPS Diagram") | |', $index);
         $this->assertStringContainsString('| **flow-b** [↗](https://example.test/a.html?tag=flow-b&noembed=0#diagram "ALPS Diagram") | |', $index);
-        $firstRow = '| [first \\[item\\]](first-item.md) | `/` → `/save` → `200 /items[0]` |';
+        $firstRow = '| [first \\[item\\]](first-item.md) | `/` → `/save` (1) → `200 /items[0]` |';
         $this->assertSame(1, substr_count($index, $firstRow), $index);
         $this->assertStringContainsString('| [second](second.md) | `/b` → `200 /b` |', $index);
 
@@ -365,6 +365,80 @@ final class StoryDocsCliTest extends TestCase
         $badEmbed = $this->runCli(['--alps-embed']);
         $this->assertSame(1, $badEmbed['exit']);
         $this->assertStringContainsString('--alps-embed requires --alps-url', $badEmbed['output']);
+    }
+
+    public function testFlowColumnTreatsIndexAndRootAsTheSamePage(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $outDir = $this->tempDir . '/out';
+        mkdir($goldenDir, 0777, true);
+
+        $class = 'RootStories_' . bin2hex(random_bytes(4));
+        $storiesFile = $this->tempDir . '/' . $class . '.php';
+        file_put_contents($storiesFile, <<<PHP
+        <?php
+
+        declare(strict_types=1);
+
+        namespace BEAR\\Dev\\Story\\Fixture;
+
+        final class {$class}
+        {
+            public static function stories(): array
+            {
+                return [
+                    'index to root' => [
+                        'uri' => 'page://self/index#link=self:goMiddle,self:goRoot',
+                        'code' => 200,
+                        'path' => '/',
+                        'body' => [],
+                        'flow' => 'f',
+                    ],
+                    'root to index' => [
+                        'uri' => 'page://self/#link=self:goX,self:goIndex',
+                        'code' => 200,
+                        'path' => '/index',
+                        'body' => [],
+                        'flow' => 'f',
+                    ],
+                ];
+            }
+        }
+        PHP);
+        file_put_contents(
+            $goldenDir . '/index-to-root.stree.txt',
+            "link_request get 'page://self/index'\n├── resource_request get 'page://self/index'\n├── resource_request get 'page://self/middle'\n└── resource_request get 'page://self/index'\n",
+        );
+        file_put_contents(
+            $goldenDir . '/root-to-index.stree.txt',
+            "link_request get 'page://self/'\n├── resource_request get 'page://self/index'\n├── resource_request get 'page://self/x'\n└── resource_request get 'page://self/index'\n",
+        );
+
+        $result = $this->runCli([
+            '--out=' . $outDir,
+            '--stories=' . $storiesFile,
+            '--golden=' . $goldenDir,
+            '--alps-url=https://example.test/a.html?tag={flow}&return=/help?embed=1',
+            '--alps-embed',
+        ]);
+
+        $this->assertSame(0, $result['exit'], $result['output']);
+        $index = (string) file_get_contents($outDir . '/index.md');
+        $this->assertStringContainsString('| [index to root](index-to-root.md) | `/index` → `/middle` (1) → `200 /` |', $index);
+        $this->assertStringContainsString('| [root to index](root-to-index.md) | `/` → `/x` (1) → `200 /index` |', $index);
+        $page = (string) file_get_contents($outDir . '/index-to-root.md');
+        $this->assertStringContainsString('<iframe src="https://example.test/a.html?tag=f&amp;return=/help?embed=1&amp;embed=1" title="ALPS Diagram: f"', $page);
+
+        $kept = $this->runCli([
+            '--out=' . $outDir,
+            '--stories=' . $storiesFile,
+            '--golden=' . $goldenDir,
+            '--alps-url=https://example.test/a.html?tag={flow}&embed=0',
+            '--alps-embed',
+        ]);
+        $this->assertSame(0, $kept['exit'], $kept['output']);
+        $page = (string) file_get_contents($outDir . '/index-to-root.md');
+        $this->assertStringContainsString('<iframe src="https://example.test/a.html?tag=f&amp;embed=0" title="ALPS Diagram: f"', $page);
     }
 
     /**
