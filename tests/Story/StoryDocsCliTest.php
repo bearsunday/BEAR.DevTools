@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\Dev\Story;
 
 use MyVendor\MyProject\Resource\App\News;
+use MyVendor\MyProject\Resource\Page\Form;
 use MyVendor\MyProject\Resource\Page\Index;
 use MyVendor\MyProject\Resource\Page\Item;
 use PHPUnit\Framework\TestCase;
@@ -431,6 +432,20 @@ final class StoryDocsCliTest extends TestCase
                         'body' => [],
                         'flow' => 'f',
                     ],
+                    'directory to item' => [
+                        'uri' => 'page://self/blog/#link=self:goItem',
+                        'code' => 200,
+                        'path' => '/item',
+                        'body' => [],
+                        'flow' => 'f',
+                    ],
+                    'directory before its snapshot' => [
+                        'uri' => 'page://self/blog/',
+                        'code' => 200,
+                        'path' => '/blog/index',
+                        'body' => [],
+                        'flow' => 'f',
+                    ],
                 ];
             }
         }
@@ -447,6 +462,10 @@ final class StoryDocsCliTest extends TestCase
             $goldenDir . '/root-alias-in-between.stree.txt',
             "link_request get 'page://self/a'\n├── resource_request get 'page://self/a'\n├── resource_request get 'page://self/index'\n├── resource_request get 'page://self/'\n└── resource_request get 'page://self/b'\n",
         );
+        file_put_contents(
+            $goldenDir . '/directory-to-item.stree.txt',
+            "link_request get 'page://self/blog/'\n├── resource_request get 'page://self/blog/index'\n└── resource_request get 'page://self/item?id=1'\n",
+        );
 
         $result = $this->runCli([
             '--out=' . $outDir,
@@ -461,6 +480,8 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString('| [index to root](index-to-root.md) | /<br>/middle (1)<br>/ `200` |', $index);
         $this->assertStringContainsString('| [root to index](root-to-index.md) | /<br>/x (1)<br>/ `200` |', $index);
         $this->assertStringContainsString('| [root alias in between](root-alias-in-between.md) | /a<br>/ (1)<br>/b `200` |', $index);
+        $this->assertStringContainsString('| [directory to item](directory-to-item.md) | /blog/<br>/item `200` |', $index);
+        $this->assertStringContainsString('| [directory before its snapshot](directory-before-its-snapshot.md) | /blog/ `200` |', $index);
         $page = (string) file_get_contents($outDir . '/index-to-root.md');
         $this->assertStringContainsString('<iframe src="https://example.test/a.html?tag=f&amp;return=/help?embed=1&amp;embed=1" title="ALPS Diagram: f"', $page);
         $this->assertStringContainsString("**Flow**\n\n/<br>\n/middle<br>\n/ `200`\n", $page);
@@ -704,6 +725,95 @@ final class StoryDocsCliTest extends TestCase
         $noPlaceholder = $this->runCli(['--source-url=https://example.test/blob/main/']);
         $this->assertSame(1, $noPlaceholder['exit']);
         $this->assertStringContainsString('--source-url must contain {path} or {file} placeholder', $noPlaceholder['output']);
+    }
+
+    public function testFlowReadsOnlyTheStoryRequestOfTheSnapshot(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $outDir = $this->tempDir . '/out';
+        mkdir($goldenDir, 0777, true);
+
+        $class = 'SeededStories_' . bin2hex(random_bytes(4));
+        $storiesFile = $this->tempDir . '/' . $class . '.php';
+        file_put_contents($storiesFile, <<<PHP
+        <?php
+
+        declare(strict_types=1);
+
+        namespace BEAR\\Dev\\Story\\Fixture;
+
+        final class {$class}
+        {
+            public static function stories(): array
+            {
+                return [
+                    'seeds before a link story' => [
+                        'uri' => 'page://self/form#link=self:goItem',
+                        'code' => 200,
+                        'path' => '/item',
+                        'body' => [],
+                    ],
+                    'seeds before one page' => [
+                        'uri' => 'page://self/item?id=1',
+                        'code' => 200,
+                        'path' => '/item',
+                        'body' => [],
+                    ],
+                    'starts without a scheme' => [
+                        'uri' => '/index#link=self:goItem',
+                        'code' => 200,
+                        'path' => '/item',
+                        'body' => [],
+                    ],
+                    'links from a plain snapshot' => [
+                        'uri' => 'page://self/index#link=self:goItem',
+                        'code' => 200,
+                        'path' => '/item',
+                        'body' => [],
+                    ],
+                ];
+            }
+        }
+        PHP);
+        file_put_contents(
+            $goldenDir . '/seeds-before-a-link-story.stree.txt',
+            "resource_request post 'page://self/index'\n├── params.data: first line\nsecond line\n└── close resource_response\n"
+            . "link_request get 'page://self/form#link=self:goItem'\n├── resource_request get 'page://self/form'\n│   ├── params.note: one\ntwo\n│   └── close resource_response\n└── resource_request get 'page://self/item?id=1'\n",
+        );
+        file_put_contents(
+            $goldenDir . '/seeds-before-one-page.stree.txt',
+            "resource_request post 'page://self/index'\n└── close resource_response\nresource_request get 'page://self/item?id=1'\n├── resource_request get 'page://self/nowhere'\n└── close resource_response\n",
+        );
+        file_put_contents(
+            $goldenDir . '/starts-without-a-scheme.stree.txt',
+            "link_request get 'page://self/index#link=self:goItem'\n├── resource_request get 'page://self/index'\n└── resource_request get 'page://self/item?id=1'\n",
+        );
+        file_put_contents(
+            $goldenDir . '/links-from-a-plain-snapshot.stree.txt',
+            "resource_request get 'page://self/index'\n├── resource_request get 'page://self/nowhere'\n└── close resource_response\n",
+        );
+
+        $result = $this->runCli([
+            '--out=' . $outDir,
+            '--stories=' . $storiesFile,
+            '--golden=' . $goldenDir,
+            '--source-url=https://example.test/blob/main/{path}#L{line}',
+        ]);
+
+        $this->assertSame(0, $result['exit'], $result['output']);
+        $index = (string) file_get_contents($outDir . '/index.md');
+        $this->assertStringContainsString('| [seeds before a link story](seeds-before-a-link-story.md) | /form<br>/item `200` |', $index);
+        $this->assertStringContainsString('| [seeds before one page](seeds-before-one-page.md) | /item `200` |', $index);
+        $this->assertStringContainsString('| [starts without a scheme](starts-without-a-scheme.md) | /<br>/item `200` |', $index);
+        $this->assertStringContainsString('| [links from a plain snapshot](links-from-a-plain-snapshot.md) | /<br>/item `200` |', $index);
+        $blob = 'https://example.test/blob/main/tests/Fake/app/src/Resource/Page/';
+        $formPage = sprintf('[/form](%sForm.php#L%d)', $blob, (new ReflectionMethod(Form::class, 'onGet'))->getStartLine());
+        $indexPage = sprintf('[/](%sIndex.php#L%d)', $blob, (new ReflectionMethod(Index::class, 'onGet'))->getStartLine());
+        $itemEnd = sprintf('[/item](%sItem.php#L%d) `200`', $blob, (new ReflectionMethod(Item::class, 'onGet'))->getStartLine());
+        $this->assertStringContainsString("**Flow**\n\n{$formPage}<br>\n{$itemEnd}\n\n", (string) file_get_contents($outDir . '/seeds-before-a-link-story.md'));
+        $this->assertStringContainsString("**Flow**\n\n{$itemEnd}\n\n", (string) file_get_contents($outDir . '/seeds-before-one-page.md'));
+        $this->assertStringContainsString("**Flow**\n\n{$indexPage}<br>\n{$itemEnd}\n\n", (string) file_get_contents($outDir . '/starts-without-a-scheme.md'));
+        $this->assertStringContainsString("**Flow**\n\n{$indexPage}<br>\n/item `200`\n\n", (string) file_get_contents($outDir . '/links-from-a-plain-snapshot.md'));
     }
 
     public function testRunsThroughTheComposerBinProxyAndLinksOnlyTheAppsOwnCode(): void

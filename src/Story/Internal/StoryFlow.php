@@ -18,15 +18,19 @@ use function is_string;
 use function parse_url;
 use function preg_match;
 use function preg_match_all;
+use function preg_replace;
 use function reset;
 use function sprintf;
 use function str_replace;
+use function str_starts_with;
 use function strtr;
+use function substr;
 
 use const PHP_URL_FRAGMENT;
 use const PHP_URL_HOST;
 use const PHP_URL_PATH;
 use const PHP_URL_SCHEME;
+use const PREG_OFFSET_CAPTURE;
 use const PREG_SET_ORDER;
 
 /**
@@ -41,7 +45,12 @@ final class StoryFlow
 {
     private const TOP_LEVEL_REQUEST = "/^[├└]── resource_request (\S+) '((?:[^']|'\\\\'')+)'/mu";
     private const ROOT_REQUEST = "/\Aresource_request (\S+) '((?:[^']|'\\\\'')+)'/u";
+    private const LINK_ROOT = 'link_request ';
+
+    /** A value with a line break continues at the start of the next line, so a root is told by its request. */
+    private const ROOT = '/^(?:resource|link)_request /mu';
     private const POSIX_QUOTED_APOSTROPHE = "'\\''";
+    private const DIRECTORY_INDEX = '#/index\z#';
 
     /** AbstractStoryTest::assertStory() requests the story URI with GET. */
     private const STORY_METHOD = 'get';
@@ -135,12 +144,13 @@ final class StoryFlow
      */
     private function route(array $entry): array
     {
-        $single = $this->singleRequest($entry);
+        $stree = $this->storyTree($entry['stree']);
+        $single = $this->singleRequest($entry, $stree);
         if ($single !== null) {
             return ['start' => [], 'middle' => [], 'end' => [$single], 'code' => $entry['code']];
         }
 
-        $requested = $this->streePages($entry['stree']);
+        $requested = $this->linkedPages((string) $stree);
         $endPath = $entry['code'] !== null ? $entry['path'] : null;
         if ($entry['uri'] === null && $endPath === null) {
             $pages = $requested;
@@ -209,7 +219,7 @@ final class StoryFlow
      */
     private function samePage(array|false $page, string $path): array|null
     {
-        return $page !== false && $this->rootPath($page['path']) === $this->rootPath($path) ? $page : null;
+        return $page !== false && $this->directoryPath($page['path']) === $this->directoryPath($path) ? $page : null;
     }
 
     /**
@@ -220,15 +230,30 @@ final class StoryFlow
      */
     private function sameResource(array|false $page, array $other): array|null
     {
-        return $page !== false && $this->origin($page) === $this->origin($other) ? $this->samePage($page, $other['path']) : null;
+        return $page !== false && $this->sameOrigin($page, $other) ? $this->samePage($page, $other['path']) : null;
+    }
+
+    /**
+     * A story URI without scheme and host runs on the app's context scheme, so it matches any origin.
+     *
+     * @param FlowPage $page
+     * @param FlowPage $other
+     */
+    private function sameOrigin(array $page, array $other): bool
+    {
+        $origin = $this->origin($page);
+        $otherOrigin = $this->origin($other);
+
+        return $origin === null || $otherOrigin === null || $origin === $otherOrigin;
     }
 
     /** @param FlowPage $page */
-    private function origin(array $page): string
+    private function origin(array $page): string|null
     {
         $uri = (string) $page['uri'];
+        $scheme = parse_url($uri, PHP_URL_SCHEME);
 
-        return sprintf('%s://%s', (string) parse_url($uri, PHP_URL_SCHEME), (string) parse_url($uri, PHP_URL_HOST));
+        return is_string($scheme) ? sprintf('%s://%s', $scheme, (string) parse_url($uri, PHP_URL_HOST)) : null;
     }
 
     /**
@@ -255,25 +280,42 @@ final class StoryFlow
      *
      * @return FlowPage|null
      */
-    private function singleRequest(array $entry): array|null
+    private function singleRequest(array $entry, string|null $stree): array|null
     {
-        if ($entry['stree'] !== null) {
-            return preg_match(self::ROOT_REQUEST, $entry['stree'], $match) === 1 ? $this->page($match[1], $match[2]) : null;
+        $uri = $entry['uri'];
+        if ($uri !== null && (string) parse_url($uri, PHP_URL_FRAGMENT) !== '') {
+            return null;
         }
 
-        $uri = $entry['uri'];
+        if ($stree !== null) {
+            return preg_match(self::ROOT_REQUEST, $stree, $match) === 1 ? $this->page($match[1], $match[2]) : null;
+        }
 
-        return $uri !== null && (string) parse_url($uri, PHP_URL_FRAGMENT) === '' ? $this->samePage($this->storyPage($uri), (string) $entry['path']) : null;
+        return $uri === null ? null : $this->samePage($this->storyPage($uri), (string) $entry['path']);
+    }
+
+    /** A request made before assertStory(), such as one that seeds data, is logged as an earlier root. */
+    private function storyTree(string|null $stree): string|null
+    {
+        if ($stree === null) {
+            return null;
+        }
+
+        preg_match_all(self::ROOT, $stree, $roots, PREG_OFFSET_CAPTURE);
+        $last = end($roots[0]);
+
+        return $last === false ? $stree : substr($stree, $last[1]);
     }
 
     /**
-     * Consecutive requests to one page make one page that keeps the last request.
+     * The requests a link story makes under its root. Consecutive requests to one page make one page
+     * that keeps the last request.
      *
      * @return list<FlowPage>
      */
-    private function streePages(string|null $stree): array
+    private function linkedPages(string $stree): array
     {
-        if ($stree === null) {
+        if (! str_starts_with($stree, self::LINK_ROOT)) {
             return [];
         }
 
@@ -312,15 +354,15 @@ final class StoryFlow
         return is_string($path) && $path !== '' ? $path : '/';
     }
 
-    /** A request to `/` runs the `/index` resource. */
-    private function rootPath(string $path): string
+    /** A request to a directory, such as `/` or `/blog/`, runs its `index` resource. */
+    private function directoryPath(string $path): string
     {
-        return $path === '/index' ? '/' : $path;
+        return (string) preg_replace(self::DIRECTORY_INDEX, '/', $path);
     }
 
     /** @param FlowPage $page */
     private function text(array $page): string
     {
-        return strtr($this->rootPath($page['path']), self::MARKDOWN_ESCAPES);
+        return strtr($this->directoryPath($page['path']), self::MARKDOWN_ESCAPES);
     }
 }
