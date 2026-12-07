@@ -133,7 +133,7 @@ src/
 ├── QueryMerger.php
 ├── Types.php
 └── Uri.php
-template/tests/Story/  # Ready-to-copy Stories.php, ResourceStoryTest.php, HttpStoryTest.php, golden/
+template/tests/Story/  # Ready-to-copy Stories.php, ResourceStoryTest.php, HttpStoryTest.php, HtmlStoryTest.php, golden/
 tests/                 # Comprehensive test suite
 ```
 
