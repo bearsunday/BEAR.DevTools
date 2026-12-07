@@ -92,7 +92,7 @@ final class HttpStoryTest extends ResourceStoryTest
     {
         return HttpResource::create(
             dirname(__DIR__) . '/Http/index.php',
-            dirname(__DIR__) . '/Http/log',
+            $this->storyLog(dirname(__DIR__) . '/Http/log/http'),
         );
     }
 }
@@ -135,16 +135,16 @@ final class HtmlStoryTest extends AbstractStoryTest
     {
         return HttpResource::create(
             dirname(__DIR__) . '/Http/html-index.php',
-            dirname(__DIR__) . '/Http/log',
+            $this->storyLog(dirname(__DIR__) . '/Http/log/html'),
             ['Sec-Fetch-Site' => 'same-origin'],
         );
     }
 
     /** @param array<string, mixed> $body */
     #[DataProviderExternal(Stories::class, 'followable')]
-    public function testStory(string $uri, int $code, string $path, array $body): void
+    public function testStory(string $uri, int $code, string $path, array $body, mixed ...$meta): void
     {
-        unset($body); // HTML responses leave $ro->body empty and put the rendered HTML in $ro->view.
+        unset($body, $meta); // HTML responses leave $ro->body empty and put the rendered HTML in $ro->view.
         $this->assertStory($uri, $code, $path);
     }
 }
@@ -154,7 +154,7 @@ In HTML representations, `HttpResource` follows `<a>`, `<area>`, and `<link>` wi
 
 ## HTTP & HTML Request Logs
 
-When `HttpResource::create($index, $logDir)` is given a directory (such as `tests/Http/log`), every HTTP and HTML story run writes a dedicated `<test-name>.log` file containing each step's reproducible `curl` command and the full raw HTTP response (status, headers, `Location`, `Set-Cookie`, and HAL or HTML body):
+Pass `$this->storyLog(dirname(__DIR__) . '/Http/log/http')` (and `/Http/log/html` for HTML tests) to `HttpResource::create()` so every story writes its own `<slug>.log` file matching `tests/Story/golden/<slug>.stree.txt`. Each log contains every step's reproducible `curl` command and the full raw HTTP response (status, headers, `Location`, `Set-Cookie`, and HAL or HTML body):
 
 ```http
 curl -s -i 'http://127.0.0.1:57215/form'
@@ -175,7 +175,39 @@ Content-Type: application/hal+json
 Credential headers (`Authorization`, `Cookie`, `X-Auth-Token`, etc.) are masked in the logged `curl` command. Together with the in-process `.stree.txt` golden tree, this gives both humans and AI agents two complementary views of every story:
 
 - **Inside (`tests/Story/golden/*.stree.txt`)** — resource calls, parameters, domain transitions, and internal status codes.
-- **On the wire (`tests/Http/log/*.log`)** — exact `curl` commands, HTTP headers, redirects, cookies, and rendered HAL/HTML payloads.
+- **On the wire (`tests/Http/log/http/*.log`, `tests/Http/log/html/*.log`)** — exact `curl` commands, HTTP headers, redirects, cookies, and rendered HAL/HTML payloads.
+
+## Story Report (`vendor/bin/story-report`)
+
+Generate a self-contained Markdown report (`docs/stories/index.md` + `docs/stories/<slug>.md`, ideal for CI / GitHub Pages builds) that combines each story's metadata (`description`, `flow`), optional ALPS diagram link, semantic log (`stree`), and full HTTP/HTML wire logs:
+
+```bash
+vendor/bin/phpunit tests/Story/
+vendor/bin/story-report \
+  --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title'
+```
+
+In `Stories.php`, specify only the ALPS flow tag ID (`'flow' => 'flow-checkout'` or a list of tags) and optional `'description'` — never hardcode ALPS URLs in tests. Accept extra metadata keys in `testStory(..., mixed ...$meta)` so PHPUnit 10.5–13.5 passes them through cleanly:
+
+```php
+'checkout' => [
+    'uri' => 'page://self/cart#link=self:doCheckout',
+    'code' => 200,
+    'path' => '/complete',
+    'body' => ['status' => 'ordered'],
+    'description' => 'Completes checkout from the cart.',
+    'flow' => 'flow-checkout',
+],
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `--out=<dir>` | `<projectRoot>/docs/stories` | Output directory for `index.md` and `<slug>.md` |
+| `--stories=<file>` | `<projectRoot>/tests/Story/Stories.php` (if present) | DataProvider file supplying titles, `description`, and `flow` |
+| `--golden=<dir>` | `<projectRoot>/tests/Story/golden` | Golden `.stree.txt` directory |
+| `--http-log=<dir>` | `<projectRoot>/tests/Http/log/http` | Per-story HTTP `.log` directory |
+| `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML `.log` directory |
+| `--alps-url=<template>` | *(none)* | URL template with `{flow}` placeholder for ALPS links |
 
 ## Golden Snapshots & `story-accept`
 
@@ -251,4 +283,5 @@ To keep golden snapshots stable across machines and edits:
 - `resource()` — returns the lazily created `ResourceInterface` for the current test method.
 - `resetResource()` — clears the cached instance so the next call to `resource()` invokes `newResource()` again (useful when switching signed-in actors mid-test).
 - `assertEnd($ro, $code, $path, $body = [])` — verifies the end state of a `ResourceObject` obtained outside `get($uri)` (such as multipart uploads via `$this->resource()->post(...)`). Dot-notation keys in `$body` traverse both nested arrays and `stdClass` objects.
+- `storyLog($dir)` — returns `<dir>/<slug>.log` (creating `<dir>` if needed) so `HttpResource::create()` writes one wire log file per story matching its golden `<slug>.stree.txt`.
 - `projectRoot()` — walks up from the test file to the nearest `composer.json` by default; override if your test resides outside the project tree.

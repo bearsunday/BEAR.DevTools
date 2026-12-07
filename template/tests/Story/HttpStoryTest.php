@@ -17,7 +17,7 @@ final class HttpStoryTest extends ResourceStoryTest
     {
         return HttpResource::create(
             dirname(__DIR__) . '/Http/index.php',
-            dirname(__DIR__) . '/Http/log',
+            $this->storyLog(dirname(__DIR__) . '/Http/log/http'),
         );
     }
 }

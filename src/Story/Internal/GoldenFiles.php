@@ -23,6 +23,7 @@ use function rtrim;
 use function sort;
 use function sprintf;
 use function str_contains;
+use function substr;
 use function trim;
 use function unlink;
 
@@ -39,7 +40,7 @@ final class GoldenFiles
     }
 
     /** Letters, their marks and digits of any script stay, other runs become `-`, in NFC */
-    public static function fileName(string $storyName): string
+    public static function slugName(string $storyName): string
     {
         $slug = self::slug($storyName);
         if ($slug === '') {
@@ -49,7 +50,39 @@ final class GoldenFiles
             ));
         }
 
-        return $slug . '.stree.txt';
+        return $slug;
+    }
+
+    public static function fileName(string $storyName): string
+    {
+        return self::slugName($storyName) . '.stree.txt';
+    }
+
+    public static function logFile(string $dir, string $storyName): string
+    {
+        $trimmed = rtrim($dir, '/\\');
+        if (! is_dir($trimmed) && ! mkdir($trimmed, 0777, true) && ! is_dir($trimmed)) {
+            throw new StoryException(sprintf('Failed to create log directory %s.', $trimmed));
+        }
+
+        return $trimmed . '/' . self::slugName($storyName) . '.log';
+    }
+
+    /** @return list<string> */
+    public static function goldenSlugs(string $goldenDir): array
+    {
+        $files = (array) glob(rtrim($goldenDir, '/\\') . '/*.stree.txt');
+        sort($files);
+        $slugs = [];
+        foreach ($files as $file) {
+            if (! is_string($file) || ! is_file($file)) {
+                continue;
+            }
+
+            $slugs[] = substr(basename($file), 0, -10);
+        }
+
+        return $slugs;
     }
 
     public function goldenFile(string $storyName): string

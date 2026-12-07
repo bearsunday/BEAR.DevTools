@@ -259,18 +259,19 @@ final class HttpStoryTest extends ResourceStoryTest
 {
     protected function newResource(): ResourceInterface
     {
-        return HttpResource::create(__DIR__ . '/index.php', __DIR__ . '/log');
+        return HttpResource::create(__DIR__ . '/index.php', $this->storyLog(__DIR__ . '/log/http'));
     }
 }
 ```
 
 Ready-to-copy templates are available under `template/tests/Story/`.
 
-When a golden snapshot is missing or differs, `assertStory()` writes the actual `stree` output under `var/tmp/story-received/` and fails without modifying tracked files under `golden/` next to the test class. Promote reviewed snapshots with the bundled CLI:
+When a golden snapshot is missing or differs, `assertStory()` writes the actual `stree` output under `var/tmp/story-received/` and fails without modifying tracked files under `golden/` next to the test class. Promote reviewed snapshots or generate a Markdown story report with the bundled CLIs:
 
 ```bash
 vendor/bin/story-accept           # promote all received snapshots
 vendor/bin/story-accept item      # promote matching snapshots only
+vendor/bin/story-report           # generate docs/stories/index.md + <slug>.md
 ```
 
 See the [Story Testing & `story-accept` guide](https://bearsunday.github.io/BEAR.DevTools/story-testing) for details on the approval workflow, options, and hooks.

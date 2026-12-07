@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story;
 
+use BEAR\Dev\Http\HttpResource;
 use BEAR\Dev\Story\Internal\GoldenFiles;
 use BEAR\Resource\Code;
 use BEAR\Resource\ResourceInterface;
@@ -16,6 +17,7 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 
 use function bin2hex;
+use function dirname;
 use function file_get_contents;
 use function is_dir;
 use function random_bytes;
@@ -67,7 +69,7 @@ final class StoryEndToEndTest extends AbstractStoryTest
         return StoryResource::create('MyVendor\MyProject', 'app', ['name']);
     }
 
-    /** @return array<string, array{uri: string, path: string, body: array<string, mixed>}> */
+    /** @return array<string, array{uri: string, path: string, body: array<string, mixed>, description: string, flow: string}> */
     public static function namedStories(): array
     {
         return [
@@ -75,14 +77,17 @@ final class StoryEndToEndTest extends AbstractStoryTest
                 'uri' => 'page://self/form#link=self:doCreate?name=koriym,self:goForm,self:doUpdate?id=3',
                 'path' => '/item',
                 'body' => ['id' => 3],
+                'description' => 'Creates an item, returns to form, and updates it.',
+                'flow' => 'flow-item-lifecycle',
             ],
         ];
     }
 
     /** @param array<string, mixed> $body */
     #[DataProvider('namedStories')]
-    public function testFollowsLinkChainRedactsParamsAndApprovesGolden(string $uri, string $path, array $body): void
+    public function testFollowsLinkChainRedactsParamsAndApprovesGolden(string $uri, string $path, array $body, mixed ...$meta): void
     {
+        unset($meta);
         $receivedFile = $this->tempDir . '/received/create-return-and-update.stree.txt';
 
         try {
@@ -164,5 +169,17 @@ final class StoryEndToEndTest extends AbstractStoryTest
         $ro = $resource->get('page://self/form');
 
         $this->assertSame(Code::OK, $ro->code);
+    }
+
+    public function testStoryLogWritesPerStoryHttpLogFile(): void
+    {
+        $logFile = $this->storyLog($this->tempDir . '/http');
+        $resource = HttpResource::create(dirname(__DIR__) . '/Http/index.php', $logFile);
+        $ro = $resource->get('/form');
+
+        $this->assertSame(Code::OK, $ro->code);
+        $this->assertFileExists($logFile);
+        $this->assertStringEndsWith('/teststorylogwritesperstoryhttplogfile.log', $logFile);
+        $this->assertStringContainsString('curl -s -i', (string) file_get_contents($logFile));
     }
 }

@@ -12,6 +12,7 @@
         "php": "^8.2",
         "ext-curl": "*",
         "ext-mbstring": "*",
+        "ext-tokenizer": "*",
         "bear/app-meta": "^1.8",
         "bear/event-sourcing": "^0.4",
         "bear/package": "^1.25",
@@ -36,7 +37,8 @@
         }
     },
     "bin": [
-        "bin/story-accept"
+        "bin/story-accept",
+        "bin/story-report"
     ],
     "autoload-dev": {
         "psr-4": {
