@@ -42,7 +42,7 @@ class DevModule extends AbstractModule
 
 ### HttpResource Client - HTTP Testing Utility
 
-`HttpResource` starts a built-in PHP server and provides an HTTP client interface for testing your BEAR.Sunday applications.
+`HttpResource` starts a built-in PHP server and provides an HTTP client interface for testing your BEAR.Sunday applications. Use `HttpResource::create($index, $logPath)` to allocate a free loopback port automatically and avoid fixed port conflicts.
 
 **Features:**
 - Automatic local server startup
@@ -208,10 +208,78 @@ not a variable already expanded into its path. Only the path and query of a URI 
 `HttpResource`. A crawl link is not followed over HTTP. The HTML is scanned for tags without a parser, so a `<button>`
 or `<input>` written as text inside `<script>`, `<textarea>` or `<template>` is read as a control.
 
+### Story Testing
+
+`AbstractStoryTest` runs URI-driven `#link=` stories once against `resource()` and verifies the final status code, path, dot-notation body keys, and — whenever `newResource()` returns a `StoryResource` — the rendered semantic log tree against tracked golden `.stree.txt` snapshots.
+
+`StoryResource` wraps an application module with `DeclaredMethodLinker` and `ResourceObservationModule` and executes it in process with an isolated temporary Ray.Di directory:
+
+```php
+use BEAR\Dev\Story\AbstractStoryTest;
+use BEAR\Dev\Story\StoryResource;
+use BEAR\Resource\ResourceInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+class ResourceStoryTest extends AbstractStoryTest
+{
+    protected function newResource(): ResourceInterface
+    {
+        return StoryResource::create('MyVendor\MyProject', 'app', ['csrfToken']);
+    }
+
+    /** @return array<string, array{uri: string, code: int, path: string, body: array<string, mixed>}> */
+    public static function stories(): array
+    {
+        return [
+            'create and update an item' => [
+                'uri' => 'page://self/form#link=self:doCreate?name=koriym,self:goForm,self:doUpdate?id=3',
+                'code' => 200,
+                'path' => '/item',
+                'body' => ['id' => 3],
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $body */
+    #[DataProvider('stories')]
+    public function testStory(string $uri, int $code, string $path, array $body): void
+    {
+        $this->assertStory($uri, $code, $path, $body);
+    }
+}
+```
+
+Run the same stories over HTTP by extending the concrete test class and overriding only `newResource()` with `HttpResource`:
+
+```php
+use BEAR\Dev\Http\HttpResource;
+use BEAR\Resource\ResourceInterface;
+
+final class HttpStoryTest extends ResourceStoryTest
+{
+    protected function newResource(): ResourceInterface
+    {
+        return HttpResource::create(__DIR__ . '/index.php', __DIR__ . '/log');
+    }
+}
+```
+
+Ready-to-copy templates are available under `template/tests/Story/`.
+
+When a golden snapshot is missing or differs, `assertStory()` writes the actual `stree` output under `var/tmp/story-received/` and fails without modifying tracked files under `golden/` next to the test class. Promote reviewed snapshots with the bundled CLI:
+
+```bash
+vendor/bin/story-accept           # promote all received snapshots
+vendor/bin/story-accept item      # promote matching snapshots only
+```
+
+See the [Story Testing & `story-accept` guide](https://bearsunday.github.io/BEAR.DevTools/story-testing) for details on the approval workflow, options, and hooks.
+
 ## Requirements
 
 - PHP 8.2 or higher
 - ext-curl
+- ext-mbstring
 - BEAR.Sunday framework
 
 ## Development
