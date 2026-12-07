@@ -54,48 +54,7 @@ final class Stories
 }
 ```
 
-Run them in process with `StoryResource`, then extend the test class to run the exact same stories over API HTTP and HTML:
-
-```php
-use BEAR\Dev\Story\AbstractStoryTest;
-use BEAR\Dev\Story\StoryResource;
-use BEAR\Resource\ResourceInterface;
-use PHPUnit\Framework\Attributes\DataProviderExternal;
-
-class ResourceStoryTest extends AbstractStoryTest
-{
-    protected function newResource(): ResourceInterface
-    {
-        return StoryResource::create('MyVendor\MyProject', 'app', ['csrfToken']);
-    }
-
-    /** @param array<string, mixed> $body */
-    #[DataProviderExternal(Stories::class, 'followable')]
-    public function testStory(string $uri, int $code, string $path, array $body, mixed ...$meta): void
-    {
-        unset($meta);
-        $this->assertStory($uri, $code, $path, $body);
-    }
-}
-```
-
-```php
-use BEAR\Dev\Http\HttpResource;
-use BEAR\Resource\ResourceInterface;
-
-final class HttpStoryTest extends ResourceStoryTest
-{
-    protected function newResource(): ResourceInterface
-    {
-        return HttpResource::create(
-            dirname(__DIR__) . '/Http/index.php',
-            $this->storyLog(dirname(__DIR__) . '/Http/log/http'),
-        );
-    }
-}
-```
-
-Point `HttpResource::create()` at an `html-app` entrypoint (`tests/Http/html-index.php`) with `$this->storyLog(dirname(__DIR__) . '/Http/log/html')` to exercise rendered HTML links and forms as well. Ready-to-copy templates are included under [`template/tests/Story/`](template/tests/Story/).
+Run the same `Stories.php` across all three layers using the ready-to-copy templates under [`template/tests/Story/`](template/tests/Story/) — [`ResourceStoryTest.php`](template/tests/Story/ResourceStoryTest.php) (`StoryResource`), [`HttpStoryTest.php`](template/tests/Story/HttpStoryTest.php) (`HttpResource` over HAL/JSON), and [`HtmlStoryTest.php`](template/tests/Story/HtmlStoryTest.php) (`HttpResource` over rendered HTML). See the [Story Testing Guide](https://bearsunday.github.io/BEAR.DevTools/story-testing) for setup, redaction, and hooks.
 
 #### Approval Snapshots & Story Reports
 
