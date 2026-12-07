@@ -152,6 +152,31 @@ final class HtmlStoryTest extends AbstractStoryTest
 
 In HTML representations, `HttpResource` follows `<a>`, `<area>`, and `<link>` with `GET`, and `<form>` with `POST` (sending hidden inputs — such as CSRF tokens — and the first submit button, while keeping cookies across the chain). Forms that override the method with `_method` (for `PUT` or `DELETE`) are refused with `LinkException`. To inspect the rendered HTML of the end page, call `$ro = $this->resource()->get($uri)`, `$this->assertEnd($ro, $code, $path)`, and assert against `(string) $ro->view`.
 
+## HTTP & HTML Request Logs
+
+When `HttpResource::create($index, $logDir)` is given a directory (such as `tests/Http/log`), every HTTP and HTML story run writes a dedicated `<test-name>.log` file containing each step's reproducible `curl` command and the full raw HTTP response (status, headers, `Location`, `Set-Cookie`, and HAL or HTML body):
+
+```http
+curl -s -i 'http://127.0.0.1:57215/form'
+
+HTTP/1.1 200 OK
+Host: 127.0.0.1:57215
+Content-Type: application/hal+json
+
+{
+    "page": "form",
+    "_links": {
+        "self": { "href": "/form" },
+        "doCreate": { "href": "/item", "method": "post" }
+    }
+}
+```
+
+Credential headers (`Authorization`, `Cookie`, `X-Auth-Token`, etc.) are masked in the logged `curl` command. Together with the in-process `.stree.txt` golden tree, this gives both humans and AI agents two complementary views of every story:
+
+- **Inside (`tests/Story/golden/*.stree.txt`)** — resource calls, parameters, domain transitions, and internal status codes.
+- **On the wire (`tests/Http/log/*.log`)** — exact `curl` commands, HTTP headers, redirects, cookies, and rendered HAL/HTML payloads.
+
 ## Golden Snapshots & `story-accept`
 
 ### Why Approval Testing (`story-accept`)?

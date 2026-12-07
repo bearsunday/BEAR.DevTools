@@ -48,36 +48,93 @@ HttpResource provides an HTTP client that automatically starts a built-in PHP se
 ```php
 use BEAR\Dev\Http\HttpResource;
 
-$resource = new HttpResource('127.0.0.1:8099', '/path/to/index.php', '/path/to/curl.log');
+// Allocate a free loopback port automatically and write one log file per test under tests/Http/log/
+$resource = HttpResource::create(__DIR__ . '/index.php', __DIR__ . '/log');
 $ro = $resource->get('/users');
 $ro = $resource->post('/users', ['name' => 'John', 'email' => 'john@example.com']);
+```
+
+### 3. Story Testing - URI-Driven Hypermedia & Golden Snapshots
+
+`AbstractStoryTest` runs `#link=type:rel?query` stories once against `resource()` and verifies the final status code, path, dot-notation body keys, and — when `newResource()` returns a `StoryResource` — the rendered `stree` semantic log tree against tracked golden files (`tests/Story/golden/<slug>.stree.txt`).
+
+**Key Features:**
+- Write stories once (`Stories.php`), run in process (`StoryResource::create()`), over HAL+JSON (`HttpResource::create()`), and over HTML (`html-app` entrypoint following `<a>` and `<form>`)
+- Approval testing workflow: mismatches write to `var/tmp/story-received/` without mutating tracked goldens; promote reviewed snapshots with `vendor/bin/story-accept`
+- Dual observability: internal semantic log trees (`tests/Story/golden/*.stree.txt`) paired with per-test HTTP/HTML wire logs (`tests/Http/log/<test-name>.log`) containing reproducible `curl` commands and raw HTTP responses (with credential headers hidden)
+- Ready-to-copy templates under `template/tests/Story/` and full guide at `https://bearsunday.github.io/BEAR.DevTools/story-testing`
+
+**Usage:**
+```php
+use BEAR\Dev\Http\HttpResource;
+use BEAR\Dev\Story\AbstractStoryTest;
+use BEAR\Dev\Story\StoryResource;
+use BEAR\Resource\ResourceInterface;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
+
+class ResourceStoryTest extends AbstractStoryTest
+{
+    protected function newResource(): ResourceInterface
+    {
+        return StoryResource::create('MyVendor\MyProject');
+    }
+
+    #[DataProviderExternal(Stories::class, 'followable')]
+    public function testStory(string $uri, int $code, string $path, array $body): void
+    {
+        $this->assertStory($uri, $code, $path, $body);
+    }
+}
+
+final class HttpStoryTest extends ResourceStoryTest
+{
+    protected function newResource(): ResourceInterface
+    {
+        return HttpResource::create(dirname(__DIR__) . '/Http/index.php', dirname(__DIR__) . '/Http/log');
+    }
+}
+```
+
+**Debugging & Approval Commands (for Humans and AI Agents):**
+```bash
+# Run story tests; inspect var/tmp/story-received/*.stree.txt on mismatch
+vendor/bin/phpunit tests/Story/
+
+# Inspect exact HTTP/HTML wire requests and responses (curl + headers + body)
+cat tests/Http/log/<test-name>.log
+
+# Promote reviewed snapshots into tests/Story/golden/
+vendor/bin/story-accept [filter]
 ```
 
 ## Architecture
 
 ### Dependencies
-- **Core**: PHP 8.0+, BEAR.Sunday framework components
-- **HTTP Server**: koriym/php-server for built-in server functionality
-- **Database**: aura/sql v3-v6 for database connectivity (including PHP 8.4 support)
+- **Core**: PHP 8.2+, BEAR.Sunday framework (`bear/package`, `bear/resource`, `bear/app-meta`, `ray/di`, `ray/aop`)
+- **HTTP Server**: `koriym/php-server`, `koriym/file-upload`
+- **Story Observation**: `bear/event-sourcing`, `koriym/semantic-logger`
 - **Profiling**: XHProf integration (optional, via require-dev)
 
 ### File Structure
 ```
+bin/
+└── story-accept       # CLI to promote received story snapshots into tests/Story/golden/
+docs/
+├── index.md           # Documentation index
+├── story-testing.md   # Story testing, HTML stories, HTTP wire logs, and story-accept guide
+└── llms.txt           # AI/LLM documentation
 src/
-├── Halo/           # Visual debugging interface
-│   ├── HaloModule.php
-│   ├── HaloRenderer.php
-│   └── TemplateLocator.php
-├── Http/           # HTTP testing utilities
-│   ├── HttpResource.php
-│   └── CreateResponse.php
-├── DevInvoker.php  # Development-specific resource invoker
-├── QueryMerger.php # Query parameter handling
-└── Uri.php         # URI utilities
-
-src-deprecated/     # Legacy components for backward compatibility
-template/          # Test templates and examples
-tests/            # Comprehensive test suite
+├── Halo/              # Visual debugging interface (HaloModule, HaloRenderer, TemplateLocator)
+├── Html/              # Link header rendering and HTML link auditing
+├── Http/              # HttpResource (with ::create()), AbstractWorkflowTest, HrefExtractor, Exception/
+├── Story/             # AbstractStoryTest, StoryResource (with ::create()), Exception/, Internal/
+├── DeclaredMethodLinker.php
+├── DevInvoker.php
+├── QueryMerger.php
+├── Types.php
+└── Uri.php
+template/tests/Story/  # Ready-to-copy Stories.php, ResourceStoryTest.php, HttpStoryTest.php, golden/
+tests/                 # Comprehensive test suite
 ```
 
 ## Integration with BEAR.Sunday
@@ -151,9 +208,9 @@ Content-Type: application/hal+json
 
 ## Compatibility
 
-- **PHP**: 8.0+ (supports PHP 8.4)
-- **BEAR.Sunday**: All current versions
-- **Database**: Compatible with aura/sql v3-v6
-- **Server**: Works with built-in PHP server and external servers
+- **PHP**: 8.2+ (tested on PHP 8.2–8.6 and Windows)
+- **PHPUnit**: 10.5, 11.5, 12.5, 13.4+ (require-dev; applications choose their own version)
+- **BEAR.Sunday**: `bear/package ^1.25`, `bear/resource ^1.37`
+- **Server**: Built-in PHP server via `HttpResource::create()` (automatic free loopback port) or explicit host
 
 This package is essential for BEAR.Sunday development, providing the tools needed for efficient debugging, testing, and development of resource-oriented applications.
