@@ -229,15 +229,12 @@ addEventListener('message', (e) => {
 </script>
 ```
 
-`index.md` is plain GFM, so column widths come from your layout. To fit the index of a `--alps-url` run to the screen with a wider Story column, to shade the flow rows and to keep each path on one line on wide screens, add:
+`index.md` is plain GFM, so column widths come from your layout. To fit the index of a `--alps-url` run to the screen with a wider Story column and to shade the flow rows, add:
 
 ```css
 .markdown-body table:has(a[title="ALPS Diagram"]) { display: table; table-layout: fixed; }
-.markdown-body table:has(a[title="ALPS Diagram"]) th:first-child { width: 55%; }
+.markdown-body table:has(a[title="ALPS Diagram"]) th:first-child { width: 60%; }
 .markdown-body table:has(a[title="ALPS Diagram"]) tr:has(> td:first-child > strong:first-child) { background: #f6f8fa; }
-@media (min-width: 768px) {
-  .markdown-body table:has(a[title="ALPS Diagram"]) td:last-child code { display: inline-block; max-width: 100%; }
-}
 ```
 
 ## Golden Snapshots & `story-accept`

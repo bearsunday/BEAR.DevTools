@@ -138,23 +138,26 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString('Story (2) · Flow (2)', $index);
         $this->assertStringContainsString("| Story | Flow |\n| --- | --- |", $index);
         $this->assertStringContainsString('| **flow-create** [↗](https://example.test/alps.json.html?tag=flow-create&tagOnly=1 "ALPS Diagram") | |', $index);
-        $this->assertStringContainsString('| [問い合わせに受付番号が返る](問い合わせに受付番号が返る.md) | `/form` → `/confirm` (2) → `200 /item` |', $index);
+        $this->assertStringContainsString('| [問い合わせに受付番号が返る](問い合わせに受付番号が返る.md) | /form<br>/confirm (2)<br>/item `200` |', $index);
         $this->assertStringContainsString('| **Untagged** | |', $index);
-        $this->assertStringContainsString('| [orphan-story](orphan-story.md) | `/a` → `/b` (1) → `/c` |', $index);
+        $this->assertStringContainsString('| [orphan-story](orphan-story.md) | /a<br>/b (1)<br>/c |', $index);
 
         $page = (string) file_get_contents($outDir . '/問い合わせに受付番号が返る.md');
         $this->assertTrue(str_starts_with($page, "---\ntitle: \"問い合わせに受付番号が返る\"\n---\n\n[Story Docs](index.md)\n\n# 問い合わせに受付番号が返る\n"));
         $this->assertStringContainsString('Creates an item and views its detail page.', $page);
         $this->assertStringContainsString('- **Story URI**: `page://self/form#link=self:doCreate`', $page);
-        $this->assertStringContainsString('- **Start**: `/form`', $page);
-        $this->assertStringContainsString('- **End**: `200 /item`', $page);
+        $this->assertStringContainsString("**Flow**\n\n/form<br>\n/confirm<br>\n/save<br>\n/item `200`\n", $page);
+        $this->assertStringNotContainsString('**Start**', $page);
         $this->assertStringContainsString('- **Diagram**: [`flow-create`](https://example.test/alps.json.html?tag=flow-create&tagOnly=1), [`flow-view`](https://example.test/alps.json.html?tag=flow-view&tagOnly=1)', $page);
-        $this->assertStringContainsString('<iframe src="https://example.test/alps.json.html?tag=flow-create,flow-view&amp;tagOnly=1&amp;embed=1" title="ALPS Diagram: flow-create, flow-view" loading="lazy" style="width:100%;height:120px;border:0"></iframe>', $page);
+        $this->assertStringContainsString('<iframe src="https://example.test/alps.json.html?tag=flow-create,flow-view&amp;tagOnly=1&amp;embed=1" title="ALPS Diagram: flow-create, flow-view" loading="lazy" style="display:block;width:100%;height:120px;border:0;margin-bottom:16px"></iframe>', $page);
         $this->assertStringContainsString('<details open markdown="1"><summary>Semantic Log (6 lines)</summary>', $page);
         $this->assertStringContainsString('<details markdown="1"><summary>HTTP Log (API, 1 request)</summary>', $page);
         $this->assertStringContainsString("curl -s -i 'http://127.0.0.1:50000/form'", $page);
         $this->assertStringContainsString('<details markdown="1"><summary>HTTP Log (HTML, 1 request)</summary>', $page);
         $this->assertStringContainsString("````text\n", $page);
+
+        $orphan = (string) file_get_contents($outDir . '/orphan-story.md');
+        $this->assertStringContainsString("**Flow**\n\n/a<br>\n/b<br>\n/c\n", $orphan);
     }
 
     public function testGeneratesFlatIndexWithoutEmptyColumnsWhenNoFlowsExist(): void
@@ -213,7 +216,7 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringNotContainsString('Flow (', $index);
         $this->assertStringContainsString("| Story | Flow |\n| --- | --- |", $index);
         $this->assertStringNotContainsString('**Untagged**', $index);
-        $this->assertStringContainsString('| [index follows goIndex link](index-follows-goindex-link.md) | `/index` → `/middle` (1) → `200 /index` |', $index);
+        $this->assertStringContainsString('| [index follows goIndex link](index-follows-goindex-link.md) | /<br>/middle (1)<br>/ `200` |', $index);
     }
 
     public function testFlowColumnKeepsUnmatchedPathsAndFlowIdsStayStrings(): void
@@ -276,9 +279,9 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString('Story (2) · Flow (2)', $index);
         $this->assertStringContainsString('| **2024** [↗](https://example.test/a.html?tag=2024&noembed=0#diagram "ALPS Diagram") | |', $index);
         $this->assertStringContainsString('| **flow-b** [↗](https://example.test/a.html?tag=flow-b&noembed=0#diagram "ALPS Diagram") | |', $index);
-        $firstRow = '| [first \\[item\\]](first-item.md) | `/` → `/save` (1) → `200 /items[0]` |';
+        $firstRow = '| [first \\[item\\]](first-item.md) | /<br>/save (1)<br>/items\\[0\\] `200` |';
         $this->assertSame(1, substr_count($index, $firstRow), $index);
-        $this->assertStringContainsString("| [second](second.md) | `/b` → `/o'reilly` (1) → `200 /b` |", $index);
+        $this->assertStringContainsString("| [second](second.md) | /b<br>/o\\'reilly (1)<br>/b `200` |", $index);
 
         $page = (string) file_get_contents($outDir . '/first-item.md');
         $this->assertStringContainsString('<iframe src="https://example.test/a.html?tag=2024&amp;noembed=0&amp;embed=1#diagram" title="ALPS Diagram: 2024"', $page);
@@ -439,11 +442,12 @@ final class StoryDocsCliTest extends TestCase
 
         $this->assertSame(0, $result['exit'], $result['output']);
         $index = (string) file_get_contents($outDir . '/index.md');
-        $this->assertStringContainsString('| [index to root](index-to-root.md) | `/index` → `/middle` (1) → `200 /` |', $index);
-        $this->assertStringContainsString('| [root to index](root-to-index.md) | `/` → `/x` (1) → `200 /index` |', $index);
-        $this->assertStringContainsString('| [root alias in between](root-alias-in-between.md) | `/a` → `/index` (1) → `200 /b` |', $index);
+        $this->assertStringContainsString('| [index to root](index-to-root.md) | /<br>/middle (1)<br>/ `200` |', $index);
+        $this->assertStringContainsString('| [root to index](root-to-index.md) | /<br>/x (1)<br>/ `200` |', $index);
+        $this->assertStringContainsString('| [root alias in between](root-alias-in-between.md) | /a<br>/ (1)<br>/b `200` |', $index);
         $page = (string) file_get_contents($outDir . '/index-to-root.md');
         $this->assertStringContainsString('<iframe src="https://example.test/a.html?tag=f&amp;return=/help?embed=1&amp;embed=1" title="ALPS Diagram: f"', $page);
+        $this->assertStringContainsString("**Flow**\n\n/<br>\n/middle<br>\n/ `200`\n", $page);
 
         $kept = $this->runCli([
             '--out=' . $outDir,
@@ -455,6 +459,66 @@ final class StoryDocsCliTest extends TestCase
         $this->assertSame(0, $kept['exit'], $kept['output']);
         $page = (string) file_get_contents($outDir . '/index-to-root.md');
         $this->assertStringContainsString('<iframe src="https://example.test/a.html?tag=f&amp;embed=0" title="ALPS Diagram: f"', $page);
+    }
+
+    public function testFlowEscapesMarkdownInPaths(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $outDir = $this->tempDir . '/out';
+        mkdir($goldenDir, 0777, true);
+
+        $class = 'MarkdownPathStories_' . bin2hex(random_bytes(4));
+        $storiesFile = $this->tempDir . '/' . $class . '.php';
+        file_put_contents($storiesFile, <<<PHP
+        <?php
+
+        declare(strict_types=1);
+
+        namespace BEAR\\Dev\\Story\\Fixture;
+
+        final class {$class}
+        {
+            public static function stories(): array
+            {
+                return [
+                    'markdown in paths' => [
+                        'uri' => 'page://self/_a_',
+                        'code' => 200,
+                        'path' => '/x|y',
+                        'body' => [],
+                        'flow' => 'f',
+                    ],
+                ];
+            }
+        }
+        PHP);
+        file_put_contents(
+            $goldenDir . '/markdown-in-paths.stree.txt',
+            "link_request get 'page://self/_a_'\n├── resource_request get 'page://self/_a_'\n├── resource_request get 'page://self/*b*'\n├── resource_request get 'page://self/c<d>&e~f~'\n├── resource_request get 'page://self/g`h\\i'\n├── resource_request get 'page://self/a--b...c'\n├── resource_request get 'page://self/\"q\"'\\''s\$\$x\$\${:y}'\n└── resource_request get 'page://self/x|y'\n",
+        );
+
+        $result = $this->runCli([
+            '--out=' . $outDir,
+            '--stories=' . $storiesFile,
+            '--golden=' . $goldenDir,
+        ]);
+
+        $this->assertSame(0, $result['exit'], $result['output']);
+        $index = (string) file_get_contents($outDir . '/index.md');
+        $this->assertStringContainsString('| [markdown in paths](markdown-in-paths.md) | /\\_a\\_<br>/\\*b\\* (5)<br>/x\\|y `200` |', $index);
+        $page = (string) file_get_contents($outDir . '/markdown-in-paths.md');
+        $this->assertStringContainsString('- **Tag**: `f`', $page);
+        $this->assertStringContainsString(<<<'MD'
+            **Flow**
+
+            /\_a\_<br>
+            /\*b\*<br>
+            /c&lt;d&gt;&amp;e&#126;f&#126;<br>
+            /g\`h\\i<br>
+            /a\-\-b\.\.\.c<br>
+            /\"q\"\'s\$\$x\$\$\{:y}<br>
+            /x\|y `200`
+            MD, $page);
     }
 
     /**
