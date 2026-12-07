@@ -52,7 +52,7 @@ final class StoryDocs
         $this->goldenDir = rtrim($goldenDir, '/\\');
         $this->httpLogDir = rtrim($httpLogDir, '/\\');
         $this->htmlLogDir = rtrim($htmlLogDir, '/\\');
-        $flow = new StoryFlow($sourceUrl);
+        $flow = new StoryFlow($sourceUrl, new PageIdentity());
         $this->indexRenderer = new StoryIndexRenderer($flow, $alpsUrlTemplate);
         $this->pageRenderer = new StoryPageRenderer($flow, $alpsUrlTemplate, $alpsEmbedUrlTemplate);
     }

@@ -18,7 +18,6 @@ use function is_string;
 use function parse_url;
 use function preg_match;
 use function preg_match_all;
-use function preg_replace;
 use function reset;
 use function sprintf;
 use function str_replace;
@@ -27,9 +26,7 @@ use function strtr;
 use function substr;
 
 use const PHP_URL_FRAGMENT;
-use const PHP_URL_HOST;
 use const PHP_URL_PATH;
-use const PHP_URL_SCHEME;
 use const PREG_OFFSET_CAPTURE;
 use const PREG_SET_ORDER;
 
@@ -50,7 +47,6 @@ final class StoryFlow
     /** A value with a line break continues at the start of the next line, so a root is told by its request. */
     private const ROOT = "/^(?:resource|link)_request \S+ '/mu";
     private const POSIX_QUOTED_APOSTROPHE = "'\\''";
-    private const DIRECTORY_INDEX = '#/index\z#';
 
     /** AbstractStoryTest::assertStory() requests the story URI with GET. */
     private const STORY_METHOD = 'get';
@@ -81,6 +77,7 @@ final class StoryFlow
 
     public function __construct(
         private readonly SourceUrl $sourceUrl,
+        private readonly PageIdentity $pageIdentity,
     ) {
     }
 
@@ -178,7 +175,7 @@ final class StoryFlow
         }
 
         $story = $this->storyPage($uri);
-        $first = $this->sameResource(reset($pages), $story);
+        $first = $this->pageIdentity->sameResource(reset($pages), $story);
 
         return $first === null ? [[$story], $pages] : [[$first], array_slice($pages, 1)];
     }
@@ -195,7 +192,7 @@ final class StoryFlow
             return [[], $pages];
         }
 
-        $last = $this->samePage(end($pages), $path);
+        $last = $this->pageIdentity->samePage(end($pages), $path);
 
         return $last === null
             ? [[$this->lastRequest($requested, $path)], $pages]
@@ -213,50 +210,6 @@ final class StoryFlow
     }
 
     /**
-     * @param FlowPage|false $page
-     *
-     * @return FlowPage|null
-     */
-    private function samePage(array|false $page, string $path): array|null
-    {
-        return $page !== false && $this->directoryPath($page['path']) === $this->directoryPath($path) ? $page : null;
-    }
-
-    /**
-     * @param FlowPage|false $page
-     * @param FlowPage       $other
-     *
-     * @return FlowPage|null
-     */
-    private function sameResource(array|false $page, array $other): array|null
-    {
-        return $page !== false && $this->sameOrigin($page, $other) ? $this->samePage($page, $other['path']) : null;
-    }
-
-    /**
-     * A story URI without scheme and host runs on the app's context scheme, so it matches any origin.
-     *
-     * @param FlowPage $page
-     * @param FlowPage $other
-     */
-    private function sameOrigin(array $page, array $other): bool
-    {
-        $origin = $this->origin($page);
-        $otherOrigin = $this->origin($other);
-
-        return $origin === null || $otherOrigin === null || $origin === $otherOrigin;
-    }
-
-    /** @param FlowPage $page */
-    private function origin(array $page): string|null
-    {
-        $uri = (string) $page['uri'];
-        $scheme = parse_url($uri, PHP_URL_SCHEME);
-
-        return is_string($scheme) ? sprintf('%s://%s', $scheme, (string) parse_url($uri, PHP_URL_HOST)) : null;
-    }
-
-    /**
      * @param list<FlowPage> $requested
      *
      * @return FlowPage
@@ -264,7 +217,7 @@ final class StoryFlow
     private function lastRequest(array $requested, string $path): array
     {
         foreach (array_reverse($requested) as $page) {
-            if ($this->samePage($page, $path) !== null) {
+            if ($this->pageIdentity->samePage($page, $path) !== null) {
                 return ['path' => $path, 'uri' => $page['uri'], 'method' => $page['method']];
             }
         }
@@ -291,7 +244,7 @@ final class StoryFlow
             return $this->page($match[1], $match[2]);
         }
 
-        return $uri === null ? null : $this->samePage($this->storyPage($uri), (string) $entry['path']);
+        return $uri === null ? null : $this->pageIdentity->samePage($this->storyPage($uri), (string) $entry['path']);
     }
 
     /** A request made before assertStory(), such as one that seeds data, is logged as an earlier root. */
@@ -323,7 +276,7 @@ final class StoryFlow
         $pages = [];
         foreach ($matches as [, $method, $quotedUri]) {
             $page = $this->page($method, $quotedUri);
-            if ($this->sameResource(end($pages), $page) !== null) {
+            if ($this->pageIdentity->sameResource(end($pages), $page) !== null) {
                 array_pop($pages);
             }
 
@@ -354,15 +307,9 @@ final class StoryFlow
         return is_string($path) && $path !== '' ? $path : '/';
     }
 
-    /** A request to a directory, such as `/` or `/blog/`, runs its `index` resource. */
-    private function directoryPath(string $path): string
-    {
-        return (string) preg_replace(self::DIRECTORY_INDEX, '/', $path);
-    }
-
     /** @param FlowPage $page */
     private function text(array $page): string
     {
-        return strtr($this->directoryPath($page['path']), self::MARKDOWN_ESCAPES);
+        return strtr($this->pageIdentity->directoryPath($page['path']), self::MARKDOWN_ESCAPES);
     }
 }
