@@ -15,13 +15,16 @@ use function dirname;
 use function escapeshellarg;
 use function exec;
 use function file_get_contents;
+use function file_put_contents;
 use function implode;
 use function is_dir;
+use function mkdir;
 use function random_bytes;
 use function rmdir;
 use function sprintf;
 use function sys_get_temp_dir;
 use function unlink;
+use function var_export;
 
 use const PHP_BINARY;
 
@@ -93,6 +96,25 @@ final class StoryAcceptCliTest extends TestCase
         $this->assertSame(0, $exit);
         $this->assertStringContainsString('Usage: story-accept', $output);
         $this->assertStringContainsString('https://bearsunday.github.io/BEAR.DevTools/story-testing', $output);
+    }
+
+    public function testDefaultsToTheProjectOfTheComposerBinProxy(): void
+    {
+        $project = $this->tempDir . '/project';
+        mkdir($project . '/vendor/bin', 0777, true);
+        file_put_contents($project . '/vendor/autoload.php', sprintf("<?php\n\nrequire %s;\n", var_export(dirname(__DIR__, 2) . '/vendor/autoload.php', true)));
+        file_put_contents($project . '/vendor/bin/story-accept', sprintf(
+            "<?php\n\n\$GLOBALS['_composer_autoload_path'] = __DIR__ . '/..'.'/autoload.php';\n\nreturn include %s;\n",
+            var_export(dirname(__DIR__, 2) . '/bin/story-accept', true),
+        ));
+        (new GoldenFiles($project . '/tests/Story/golden', $project . '/var/tmp/story-received'))->writeReceived('create item', 'tree-1');
+
+        $lines = [];
+        $exit = 0;
+        exec(sprintf('%s %s 2>&1', escapeshellarg(PHP_BINARY), escapeshellarg($project . '/vendor/bin/story-accept')), $lines, $exit);
+
+        $this->assertSame(0, $exit, implode("\n", $lines));
+        $this->assertSame('tree-1', file_get_contents($project . '/tests/Story/golden/create-item.stree.txt'));
     }
 
     /** @return array{exit: int, output: string} */

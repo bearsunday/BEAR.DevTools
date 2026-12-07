@@ -23,7 +23,7 @@ if (! is_string($autoload) || ! is_readable($autoload)) {
 
 require_once $autoload;
 
-$projectRoot = dirname($autoload, 2);
+$projectRoot = dirname((string) realpath($autoload), 2);
 $goldenDir = $projectRoot . '/tests/Story/golden';
 $receivedDir = $projectRoot . '/var/tmp/story-received';
 $filter = null;
