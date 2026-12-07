@@ -69,28 +69,7 @@ final class StoryPageRenderer
      */
     private function appendMeta(array &$lines, array $entry): void
     {
-        $meta = [];
-        $longUri = null;
-
-        if ($entry['uri'] !== null) {
-            if (strlen($entry['uri']) <= self::MAX_INLINE_URI_LENGTH) {
-                $meta[] = '- **Story URI**: `' . $entry['uri'] . '`';
-            }
-
-            if (strlen($entry['uri']) > self::MAX_INLINE_URI_LENGTH) {
-                $longUri = $entry['uri'];
-            }
-        }
-
-        if ($entry['code'] !== null && $entry['path'] !== null) {
-            $meta[] = sprintf('- **End**: `%d %s`', $entry['code'], $entry['path']);
-        }
-
-        if ($entry['flows'] !== []) {
-            $label = $this->alpsUrlTemplate !== null && $this->alpsUrlTemplate !== '' ? 'Diagram' : 'Flow';
-            $meta[] = sprintf('- **%s**: %s', $label, $this->renderFlows($entry['flows']));
-        }
-
+        $meta = $this->collectMetaLines($entry);
         if ($meta !== []) {
             foreach ($meta as $line) {
                 $lines[] = $line;
@@ -99,17 +78,51 @@ final class StoryPageRenderer
             $lines[] = '';
         }
 
-        if ($longUri === null) {
+        if ($entry['uri'] === null || strlen($entry['uri']) <= self::MAX_INLINE_URI_LENGTH) {
             return;
         }
 
-        $fence = self::fence($longUri);
+        self::appendLongUri($lines, $entry['uri']);
+    }
+
+    /**
+     * @param ReportEntry $entry
+     *
+     * @return list<string>
+     */
+    private function collectMetaLines(array $entry): array
+    {
+        $meta = [];
+        if ($entry['uri'] !== null && strlen($entry['uri']) <= self::MAX_INLINE_URI_LENGTH) {
+            $meta[] = '- **Story URI**: `' . $entry['uri'] . '`';
+        }
+
+        if ($entry['code'] !== null && $entry['path'] !== null) {
+            $meta[] = sprintf('- **End**: `%d %s`', $entry['code'], $entry['path']);
+        }
+
+        if ($entry['flows'] !== []) {
+            $meta[] = sprintf('- **%s**: %s', $this->flowLabel(), $this->renderFlows($entry['flows']));
+        }
+
+        return $meta;
+    }
+
+    /** @param list<string> $lines */
+    private static function appendLongUri(array &$lines, string $uri): void
+    {
+        $fence = self::fence($uri);
         $lines[] = '**Story URI**';
         $lines[] = '';
         $lines[] = $fence . 'text';
-        $lines[] = $longUri;
+        $lines[] = $uri;
         $lines[] = $fence;
         $lines[] = '';
+    }
+
+    private function flowLabel(): string
+    {
+        return $this->alpsUrlTemplate !== null && $this->alpsUrlTemplate !== '' ? 'Diagram' : 'Flow';
     }
 
     /** @param list<string> $lines */
