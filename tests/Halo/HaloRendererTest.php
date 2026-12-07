@@ -104,6 +104,7 @@ class HaloRendererTest extends TestCase
             '</script> in a script attribute' => ['<html><head><script data-end="</script>">let x = "</head>";</script></head><body><p>x</p></body></html>', 'let x = "</head>";</script>'],
             '</head> in a processing instruction' => ['<html><head><?probe </head><meta charset=utf-8></head><body><p>x</p></body></html>', '<meta charset=utf-8>'],
             '</head> in the title' => ['<html><head><title>a</head>b</title></head><body><p>x</p></body></html>', 'b</title>'],
+            '</script> in a double-escaped script' => ['<html><head><script><!-- document.write("<script></script></head>"); --></script></head><body><p>x</p></body></html>', '--></script>'],
             '</head/>' => ['<html><head><meta charset=utf-8></head/><body><p>x</p></body></html>', '<meta charset=utf-8>'],
         ];
     }

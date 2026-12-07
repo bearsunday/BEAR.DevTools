@@ -61,13 +61,21 @@ final class HaloRenderer implements RenderInterface
     private const WS = '[\t\n\f\r ]';
     private const ATTRS = '(?:' . self::WS . '++|\/|[^\t\n\f\r \/>][^\t\n\f\r \/>=]*+(?:' . self::WS . '*+=' . self::WS . '*+(?:"[^"]*+"|\'[^\']*+\'|[^\t\n\f\r >]*+))?)*+';
 
+    private const TAG_NAME_END = '(?=[\t\n\f\r \/>])';
+    private const DOUBLE_ESCAPED = '[^<-]*+(?:(?:-(?!->)|<(?!\/script' . self::TAG_NAME_END . '))[^<-]*+)*+';
+
+    /** A script's <!-- … --> may hold a <script>…</script> pair whose end tag does not end the script, as the HTML tokenizer reads it */
+    private const ESCAPED = '<!--(?:-*+>|[^<-]*+(?:(?:-(?!->)|<(?!\/?script' . self::TAG_NAME_END . ')|<script' . self::TAG_NAME_END . self::DOUBLE_ESCAPED . '<\/script' . self::TAG_NAME_END . ')[^<-]*+)*+(?:-->|<script' . self::TAG_NAME_END . self::DOUBLE_ESCAPED . '(?:-->|\z)|\z|(?=<\/script' . self::TAG_NAME_END . ')))';
+    private const SCRIPT = '<script' . self::TAG_NAME_END . self::ATTRS . '>[^<]*+(?:(?:<(?!\/script' . self::TAG_NAME_END . '|!--)|' . self::ESCAPED . ')[^<]*+)*+(?:<\/script[^>]*+(?:>|\z)|\z)';
+    private const RAW_TEXT = '<(style|textarea|title)' . self::TAG_NAME_END . self::ATTRS . '>[^<]*+(?:<(?!\/\1' . self::TAG_NAME_END . ')[^<]*+)*+(?:<\/\1[^>]*+(?:>|\z)|\z)';
+
     /** Comments, bogus comments such as <!doctype> and <?xml?>, and the text of raw-text elements, whose tags are never matched */
-    private const SKIP_TEXT = '(?:<!--(?:>|->|(?:[^-]++|-(?!->|-!>))*+(?:--!?>|\z))|<(?:\?|!(?!--))[^>]*+(?:>|\z)|<(script|style|textarea|title)(?=[\t\n\f\r \/>])' . self::ATTRS . '>(?:[^<]++|<(?!\/\1[\t\n\f\r \/>]))*+(?:<\/\1[^>]*+(?:>|\z)|\z))(*SKIP)(*FAIL)|';
+    private const SKIP_TEXT = '(?:<!--(?:>|->|[^-]*+(?:-(?!->|-!>)[^-]*+)*+(?:--!?>|\z))|<(?:\?|!(?!--))[^>]*+(?:>|\z)|' . self::SCRIPT . '|' . self::RAW_TEXT . ')(*SKIP)(*FAIL)|';
 
     /** Other start tags are read whole, so a tag written in an attribute value is never matched */
     private const SKIP_START_TAG = '|<[a-z][^\t\n\f\r \/>]*+' . self::ATTRS . '>(*SKIP)(*FAIL)';
-    private const HEAD_END_TAG = '/' . self::SKIP_TEXT . '<\/head(?=[\t\n\f\r \/>])' . self::ATTRS . '>' . self::SKIP_START_TAG . '/i';
-    private const BODY_START_TAG = '/' . self::SKIP_TEXT . '<body(?=[\t\n\f\r \/>])' . self::ATTRS . '>' . self::SKIP_START_TAG . '/i';
+    private const HEAD_END_TAG = '/' . self::SKIP_TEXT . '<\/head' . self::TAG_NAME_END . self::ATTRS . '>' . self::SKIP_START_TAG . '/i';
+    private const BODY_START_TAG = '/' . self::SKIP_TEXT . '<body' . self::TAG_NAME_END . self::ATTRS . '>' . self::SKIP_START_TAG . '/i';
 
     public function __construct(
         #[Named('original')]
