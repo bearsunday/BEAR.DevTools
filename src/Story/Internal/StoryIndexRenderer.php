@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story\Internal;
 
-use function array_fill;
-use function array_filter;
-use function array_keys;
-use function array_map;
-use function array_unique;
+use function array_pop;
+use function array_shift;
 use function count;
+use function end;
 use function implode;
 use function is_string;
 use function parse_url;
+use function preg_match_all;
 use function rawurlencode;
 use function rtrim;
 use function sprintf;
@@ -21,185 +20,213 @@ use function str_replace;
 use const PHP_URL_PATH;
 
 /**
- * @psalm-import-type ReportEntry from StoryReport
+ * @psalm-import-type StoryEntry from StoryDocs
+ * @psalm-type FlowGroups = array{flows: array<array-key, list<StoryEntry>>, untagged: list<StoryEntry>}
  * @internal
  */
 final class StoryIndexRenderer
 {
+    private const TOP_LEVEL_REQUEST_URI = "/^[├└]── resource_request \S+ '([^']+)'/mu";
+
     public function __construct(
         private readonly string|null $alpsUrlTemplate = null,
     ) {
     }
 
-    /** @param list<ReportEntry> $entries */
+    /** @param list<StoryEntry> $entries */
     public function render(array $entries): string
     {
-        $recordLabels = array_map(self::renderRecords(...), $entries);
-        $columns = [
-            'start' => self::any($entries, static fn (array $e): bool => $e['uri'] !== null),
-            'end' => self::any($entries, static fn (array $e): bool => $e['code'] !== null && $e['path'] !== null),
-            'diagram' => self::any($entries, static fn (array $e): bool => $e['flows'] !== []),
-            'records' => count(array_unique($recordLabels)) > 1,
-        ];
-
-        $headers = $this->tableHeaders($columns);
+        $groups = $this->groupByFlow($entries);
+        $flowCount = count($groups['flows']);
         $lines = [
             '---',
-            'title: "Story Report"',
+            'title: "Story Docs"',
             '---',
             '',
-            '# Story Report',
+            '# Story Docs',
             '',
-            self::renderSummaryLine($entries),
+            $this->renderSummaryLine($entries, $flowCount),
             '',
-            '| ' . implode(' | ', $headers) . ' |',
-            '| ' . implode(' | ', array_fill(0, count($headers), '---')) . ' |',
+            '| Story | Flow |',
+            '| --- | --- |',
         ];
 
-        foreach ($entries as $index => $entry) {
-            $lines[] = $this->renderRow($entry, $recordLabels[$index], $columns);
+        foreach ($groups['flows'] as $flow => $flowEntries) {
+            $lines[] = $this->renderFlowHeaderRow((string) $flow);
+            $this->appendStoryRows($lines, $flowEntries);
         }
 
-        return rtrim(implode("\n", $lines)) . "\n";
+        if ($groups['untagged'] !== []) {
+            if ($flowCount > 0) {
+                $lines[] = '| **Untagged** | |';
+            }
+
+            $this->appendStoryRows($lines, $groups['untagged']);
+        }
+
+        return implode("\n", $lines) . "\n";
     }
 
     /**
-     * @param array{start: bool, end: bool, diagram: bool, records: bool} $columns
+     * @param list<string>     $lines
+     * @param list<StoryEntry> $entries
+     */
+    private function appendStoryRows(array &$lines, array $entries): void
+    {
+        foreach ($entries as $entry) {
+            $link = sprintf('[%s](%s.md)', $this->escapeLinkText($entry['title']), $entry['slug']);
+            $lines[] = sprintf('| %s | %s |', $link, $this->renderFlowCell($entry));
+        }
+    }
+
+    private function renderFlowHeaderRow(string $flow): string
+    {
+        $label = '**' . $this->escapeLinkText($flow) . '**';
+        if ($this->alpsUrlTemplate === null || $this->alpsUrlTemplate === '') {
+            return '| ' . $label . ' | |';
+        }
+
+        $href = str_replace('{flow}', rawurlencode($flow), $this->alpsUrlTemplate);
+
+        return sprintf('| %s [↗](%s "ALPS Diagram") | |', $label, $href);
+    }
+
+    /**
+     * @param list<StoryEntry> $entries
      *
-     * @return list<string>
+     * @return FlowGroups
      */
-    private function tableHeaders(array $columns): array
+    private function groupByFlow(array $entries): array
     {
-        $headers = ['Story'];
-        if ($columns['start']) {
-            $headers[] = 'Start';
-        }
-
-        if ($columns['end']) {
-            $headers[] = 'End';
-        }
-
-        if ($columns['diagram']) {
-            $headers[] = $this->hasAlpsUrl() ? 'Diagram' : 'Flow';
-        }
-
-        if ($columns['records']) {
-            $headers[] = 'Records';
-        }
-
-        return $headers;
-    }
-
-    /**
-     * @param ReportEntry                                                 $entry
-     * @param array{start: bool, end: bool, diagram: bool, records: bool} $columns
-     */
-    private function renderRow(array $entry, string $records, array $columns): string
-    {
-        $cells = [sprintf('[%s](%s.md)', self::escapeCell($entry['title']), $entry['slug'])];
-        if ($columns['start']) {
-            $cells[] = $entry['uri'] !== null
-                ? '`' . self::escapeCell(self::startPath($entry['uri'])) . '`'
-                : '';
-        }
-
-        if ($columns['end']) {
-            $cells[] = $entry['code'] !== null && $entry['path'] !== null
-                ? sprintf('`%d %s`', $entry['code'], self::escapeCell($entry['path']))
-                : '';
-        }
-
-        if ($columns['diagram']) {
-            $cells[] = $this->renderFlows($entry['flows']);
-        }
-
-        if ($columns['records']) {
-            $cells[] = $records;
-        }
-
-        return '| ' . implode(' | ', $cells) . ' |';
-    }
-
-    /** @param list<ReportEntry> $entries */
-    private static function renderSummaryLine(array $entries): string
-    {
-        $head = self::plural(count($entries), 'story', 'stories');
-        $counts = [
-            'Semantic' => count(array_filter($entries, static fn (array $e): bool => $e['stree'] !== null)),
-            'HTTP (API)' => count(array_filter($entries, static fn (array $e): bool => $e['httpLog'] !== null)),
-            'HTTP (HTML)' => count(array_filter($entries, static fn (array $e): bool => $e['htmlLog'] !== null)),
-        ];
-        $parts = [];
-        foreach ($counts as $label => $total) {
-            if ($total === 0) {
+        $flows = [];
+        $untagged = [];
+        foreach ($entries as $entry) {
+            if ($entry['flows'] === []) {
+                $untagged[] = $entry;
                 continue;
             }
 
-            $parts[] = sprintf('%d %s', $total, $label);
+            foreach ($entry['flows'] as $flow) {
+                $flows[$flow][] = $entry;
+            }
         }
 
-        return $parts === [] ? $head : sprintf('%s (%s)', $head, implode(', ', $parts));
+        return ['flows' => $flows, 'untagged' => $untagged];
     }
 
-    /** @param ReportEntry $entry */
-    private static function renderRecords(array $entry): string
+    /** @param list<StoryEntry> $entries */
+    private function renderSummaryLine(array $entries, int $flowCount): string
     {
-        $map = [
-            'Semantic' => $entry['stree'],
-            'HTTP (API)' => $entry['httpLog'],
-            'HTTP (HTML)' => $entry['htmlLog'],
-        ];
+        $summary = sprintf('Story (%d)', count($entries));
+        if ($flowCount > 0) {
+            return sprintf('%s · Flow (%d)', $summary, $flowCount);
+        }
 
-        return implode(', ', array_keys(array_filter($map, static fn (string|null $v): bool => $v !== null)));
+        return $summary;
     }
 
-    /** @param list<string> $flows */
-    private function renderFlows(array $flows): string
+    /** @param StoryEntry $entry */
+    private function renderFlowCell(array $entry): string
     {
-        $template = $this->alpsUrlTemplate;
+        $start = $entry['uri'] !== null ? $this->uriPath($entry['uri']) : null;
+        $code = $entry['code'];
+        $endPath = $code !== null ? $entry['path'] : null;
+        $paths = $this->streePaths($entry['stree'], $start === '/' || $endPath === '/');
+        if ($start === null && $endPath === null) {
+            return $this->formatOrphanPaths($paths);
+        }
 
-        return implode(', ', array_map(
-            static fn (string $flow): string => $template !== null && $template !== ''
-                ? sprintf('[`%s`](%s)', $flow, str_replace('{flow}', rawurlencode($flow), $template))
-                : '`' . $flow . '`',
-            $flows,
-        ));
+        if ($paths !== [] && $paths[0] === $start) {
+            array_shift($paths);
+        }
+
+        if ($paths !== [] && end($paths) === $endPath) {
+            array_pop($paths);
+        }
+
+        $end = $code !== null && $endPath !== null ? sprintf('%d %s', $code, $endPath) : null;
+
+        return $this->formatFlowParts($start, $paths, $end);
     }
 
-    private function hasAlpsUrl(): bool
+    /** @param list<string> $paths */
+    private function formatOrphanPaths(array $paths): string
     {
-        return $this->alpsUrlTemplate !== null && $this->alpsUrlTemplate !== '';
+        if ($paths === []) {
+            return '';
+        }
+
+        $start = array_shift($paths);
+        $end = array_pop($paths);
+
+        return $this->formatFlowParts($start, $paths, $end);
     }
 
-    private static function startPath(string $uri): string
+    /** @param list<string> $middle */
+    private function formatFlowParts(string|null $start, array $middle, string|null $end): string
+    {
+        $parts = [];
+        if ($start !== null) {
+            $parts[] = $this->codeSpan($start);
+        }
+
+        if ($middle !== []) {
+            $extra = count($middle) > 1 ? sprintf(' (+%d)', count($middle) - 1) : '';
+            $parts[] = $this->codeSpan($middle[0]) . $extra;
+        }
+
+        if ($end !== null) {
+            $parts[] = $this->codeSpan($end);
+        }
+
+        return implode(' → ', $parts);
+    }
+
+    /** @return list<string> */
+    private function streePaths(string|null $stree, bool $indexIsRoot): array
+    {
+        if ($stree === null) {
+            return [];
+        }
+
+        preg_match_all(self::TOP_LEVEL_REQUEST_URI, $stree, $matches);
+        $paths = [];
+        foreach ($matches[1] as $uri) {
+            $path = $this->uriPath($uri);
+            if ($indexIsRoot && $path === '/index') {
+                $path = '/';
+            }
+
+            if ($paths !== [] && end($paths) === $path) {
+                continue;
+            }
+
+            $paths[] = $path;
+        }
+
+        return $paths;
+    }
+
+    private function uriPath(string $uri): string
     {
         $path = parse_url($uri, PHP_URL_PATH);
 
         return is_string($path) && $path !== '' ? $path : '/';
     }
 
-    private static function plural(int $count, string $singular, string $plural): string
+    /** Inside a code span a backslash shows as-is, except before `|` in a table cell. */
+    private function codeSpan(string $text): string
     {
-        return sprintf('%d %s', $count, $count === 1 ? $singular : $plural);
+        return '`' . $this->escapeCell($text) . '`';
     }
 
-    /**
-     * @param list<ReportEntry>           $entries
-     * @param callable(ReportEntry): bool $predicate
-     */
-    private static function any(array $entries, callable $predicate): bool
+    private function escapeLinkText(string $text): string
     {
-        foreach ($entries as $entry) {
-            if ($predicate($entry)) {
-                return true;
-            }
-        }
-
-        return false;
+        return str_replace(['[', ']'], ['\\[', '\\]'], $this->escapeCell($text));
     }
 
-    private static function escapeCell(string $text): string
+    private function escapeCell(string $text): string
     {
-        return str_replace(["\r\n", "\n", '|'], [' ', ' ', '\\|'], $text);
+        return rtrim(str_replace(["\r\n", "\n", '|'], [' ', ' ', '\\|'], $text));
     }
 }

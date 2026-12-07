@@ -92,11 +92,11 @@ src/
 │   └── Internal/
 │       ├── DeclaredClasses.php    # Extracts declared class names from a PHP file via tokenizer (internal)
 │       ├── GoldenFiles.php        # Manages golden/received *.stree.txt files and log slugs (internal)
+│       ├── StoryDocs.php          # Orchestrates docs/stories/index.md + <slug>.md generation (internal)
 │       ├── StoryIndexRenderer.php # Renders docs/stories/index.md (internal)
-│       ├── StoryLoader.php        # Loads Stories.php DataProvider metadata for story-report (internal)
+│       ├── StoryLoader.php        # Loads Stories.php DataProvider metadata for story-docs (internal)
 │       ├── StoryModule.php        # Wraps an app module with DeclaredMethodLinker and ResourceObservationModule (internal)
 │       ├── StoryPageRenderer.php  # Renders per-story <slug>.md pages (internal)
-│       ├── StoryReport.php        # Orchestrates docs/stories/index.md + <slug>.md generation (internal)
 │       └── StoryTree.php          # Pure stree renderer and stabilizer for flushed LogJson (internal)
 ├── DeclaredLinks.php        # The links a #[Link] declares and the requests they make (internal)
 ├── DeclaredMethodLinker.php # Linker a test binds: follows each link with its declared method

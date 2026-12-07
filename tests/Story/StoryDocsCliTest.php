@@ -21,18 +21,19 @@ use function mkdir;
 use function random_bytes;
 use function rmdir;
 use function str_starts_with;
+use function substr_count;
 use function sys_get_temp_dir;
 use function unlink;
 
 use const PHP_BINARY;
 
-final class StoryReportCliTest extends TestCase
+final class StoryDocsCliTest extends TestCase
 {
     private string $tempDir = '';
 
     protected function setUp(): void
     {
-        $this->tempDir = sys_get_temp_dir() . '/bear-story-report-' . bin2hex(random_bytes(4));
+        $this->tempDir = sys_get_temp_dir() . '/bear-story-docs-' . bin2hex(random_bytes(4));
         mkdir($this->tempDir, 0777, true);
     }
 
@@ -57,7 +58,7 @@ final class StoryReportCliTest extends TestCase
         rmdir($this->tempDir);
     }
 
-    public function testGeneratesIndexAndPerStoryReportsWithAlpsStreeHttpAndHtmlLogs(): void
+    public function testGeneratesIndexAndPerStoryDocsWithAlpsStreeHttpAndHtmlLogs(): void
     {
         $goldenDir = $this->tempDir . '/golden';
         $httpLogDir = $this->tempDir . '/log/http';
@@ -67,7 +68,7 @@ final class StoryReportCliTest extends TestCase
         mkdir($httpLogDir, 0777, true);
         mkdir($htmlLogDir, 0777, true);
 
-        $class = 'ReportStories_' . bin2hex(random_bytes(4));
+        $class = 'DocsStories_' . bin2hex(random_bytes(4));
         $storiesFile = $this->tempDir . '/' . $class . '.php';
         file_put_contents($storiesFile, <<<PHP
         <?php
@@ -104,8 +105,14 @@ final class StoryReportCliTest extends TestCase
         }
         PHP);
 
-        file_put_contents($goldenDir . '/問い合わせに受付番号が返る.stree.txt', "link_request get 'page://self/form'\n└── close link_response\n");
-        file_put_contents($goldenDir . '/orphan-story.stree.txt', "link_request get 'page://self/orphan'\n");
+        file_put_contents(
+            $goldenDir . '/問い合わせに受付番号が返る.stree.txt',
+            "link_request get 'page://self/form'\n├── resource_request get 'page://self/form'\n├── resource_request post 'page://self/confirm'\n├── resource_request post 'page://self/save'\n├── resource_request get 'page://self/item'\n└── close link_response\n",
+        );
+        file_put_contents(
+            $goldenDir . '/orphan-story.stree.txt',
+            "link_request get 'page://self/a'\n├── resource_request get 'page://self/a'\n├── resource_request get 'page://self/b'\n├── resource_request get 'page://self/c'\n",
+        );
         file_put_contents($httpLogDir . '/問い合わせに受付番号が返る.log', "curl -s -i 'http://127.0.0.1:50000/form'\n\nHTTP/1.1 200 OK\n");
         file_put_contents($htmlLogDir . '/問い合わせに受付番号が返る.log', "curl -s -i 'http://127.0.0.1:50001/form'\n\n<html>```fence``` and ~~~~tilde~~~~</html>\n");
 
@@ -117,6 +124,7 @@ final class StoryReportCliTest extends TestCase
             '--http-log=' . $httpLogDir,
             '--html-log=' . $htmlLogDir,
             '--alps-url=https://example.test/alps.json.html?tag={flow}&tagOnly=1',
+            '--alps-embed',
         ]);
 
         $this->assertSame(0, $result['exit'], $result['output']);
@@ -126,20 +134,23 @@ final class StoryReportCliTest extends TestCase
         $this->assertFileExists($outDir . '/orphan-story.md');
 
         $index = (string) file_get_contents($outDir . '/index.md');
-        $this->assertTrue(str_starts_with($index, "---\ntitle: \"Story Report\"\n---\n\n# Story Report\n"));
-        $this->assertStringContainsString('2 stories (2 Semantic, 1 HTTP (API), 1 HTTP (HTML))', $index);
-        $this->assertStringContainsString('| Story | Start | End | Diagram | Records |', $index);
-        $this->assertStringContainsString('| [問い合わせに受付番号が返る](問い合わせに受付番号が返る.md) | `/form` | `200 /item` | [`flow-create`](https://example.test/alps.json.html?tag=flow-create&tagOnly=1), [`flow-view`](https://example.test/alps.json.html?tag=flow-view&tagOnly=1) | Semantic, HTTP (API), HTTP (HTML) |', $index);
-        $this->assertStringContainsString('| [orphan-story](orphan-story.md) |  |  |  | Semantic |', $index);
+        $this->assertTrue(str_starts_with($index, "---\ntitle: \"Story Docs\"\n---\n\n# Story Docs\n"));
+        $this->assertStringContainsString('Story (2) · Flow (2)', $index);
+        $this->assertStringContainsString("| Story | Flow |\n| --- | --- |", $index);
+        $this->assertStringContainsString('| **flow-create** [↗](https://example.test/alps.json.html?tag=flow-create&tagOnly=1 "ALPS Diagram") | |', $index);
+        $this->assertStringContainsString('| [問い合わせに受付番号が返る](問い合わせに受付番号が返る.md) | `/form` → `/confirm` (+1) → `200 /item` |', $index);
+        $this->assertStringContainsString('| **Untagged** | |', $index);
+        $this->assertStringContainsString('| [orphan-story](orphan-story.md) | `/a` → `/b` → `/c` |', $index);
 
         $page = (string) file_get_contents($outDir . '/問い合わせに受付番号が返る.md');
-        $this->assertTrue(str_starts_with($page, "---\ntitle: \"問い合わせに受付番号が返る\"\n---\n\n[Story Report](index.md)\n\n# 問い合わせに受付番号が返る\n"));
+        $this->assertTrue(str_starts_with($page, "---\ntitle: \"問い合わせに受付番号が返る\"\n---\n\n[Story Docs](index.md)\n\n# 問い合わせに受付番号が返る\n"));
         $this->assertStringContainsString('Creates an item and views its detail page.', $page);
         $this->assertStringContainsString('- **Story URI**: `page://self/form#link=self:doCreate`', $page);
         $this->assertStringContainsString('- **Start**: `/form`', $page);
         $this->assertStringContainsString('- **End**: `200 /item`', $page);
         $this->assertStringContainsString('- **Diagram**: [`flow-create`](https://example.test/alps.json.html?tag=flow-create&tagOnly=1), [`flow-view`](https://example.test/alps.json.html?tag=flow-view&tagOnly=1)', $page);
-        $this->assertStringContainsString('<details open markdown="1"><summary>Semantic Log (2 lines)</summary>', $page);
+        $this->assertStringContainsString('<iframe src="https://example.test/alps.json.html?tag=flow-create,flow-view&amp;tagOnly=1&amp;embed=1" title="ALPS Diagram: flow-create, flow-view" loading="lazy" style="width:100%;height:120px;border:0"></iframe>', $page);
+        $this->assertStringContainsString('<details open markdown="1"><summary>Semantic Log (6 lines)</summary>', $page);
         $this->assertStringContainsString('<details markdown="1"><summary>HTTP Log (API, 1 request)</summary>', $page);
         $this->assertStringContainsString("curl -s -i 'http://127.0.0.1:50000/form'", $page);
         $this->assertStringContainsString('<details markdown="1"><summary>HTTP Log (HTML, 1 request)</summary>', $page);
@@ -182,7 +193,10 @@ final class StoryReportCliTest extends TestCase
         }
         PHP);
 
-        file_put_contents($goldenDir . '/index-follows-goindex-link.stree.txt', "link_request get 'page://self/index'\n");
+        file_put_contents(
+            $goldenDir . '/index-follows-goindex-link.stree.txt',
+            "link_request get 'page://self/index'\n├── resource_request get 'page://self/index'\n├── resource_request get 'page://self/middle'\n├── resource_request get 'page://self/index'\n",
+        );
         file_put_contents($httpLogDir . '/index-follows-goindex-link.log', "curl -s -i 'http://127.0.0.1:50000/index'\n");
 
         $result = $this->runCli([
@@ -195,10 +209,83 @@ final class StoryReportCliTest extends TestCase
 
         $this->assertSame(0, $result['exit'], $result['output']);
         $index = (string) file_get_contents($outDir . '/index.md');
-        $this->assertStringContainsString('1 story (1 Semantic, 1 HTTP (API))', $index);
-        $this->assertStringNotContainsString('HTML', $index);
-        $this->assertStringContainsString('| Story | Start | End |', $index);
-        $this->assertStringContainsString('| [index follows goIndex link](index-follows-goindex-link.md) | `/index` | `200 /index` |', $index);
+        $this->assertStringContainsString('Story (1)', $index);
+        $this->assertStringNotContainsString('Flow (', $index);
+        $this->assertStringContainsString("| Story | Flow |\n| --- | --- |", $index);
+        $this->assertStringNotContainsString('**Untagged**', $index);
+        $this->assertStringContainsString('| [index follows goIndex link](index-follows-goindex-link.md) | `/index` → `/middle` → `200 /index` |', $index);
+    }
+
+    public function testFlowColumnKeepsUnmatchedPathsAndFlowIdsStayStrings(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $outDir = $this->tempDir . '/out';
+        mkdir($goldenDir, 0777, true);
+
+        $class = 'EdgeStories_' . bin2hex(random_bytes(4));
+        $storiesFile = $this->tempDir . '/' . $class . '.php';
+        file_put_contents($storiesFile, <<<PHP
+        <?php
+
+        declare(strict_types=1);
+
+        namespace BEAR\\Dev\\Story\\Fixture;
+
+        final class {$class}
+        {
+            public static function stories(): array
+            {
+                return [
+                    'first [item]' => [
+                        'uri' => 'page://self/#link=self:goItem',
+                        'code' => 200,
+                        'path' => '/items[0]',
+                        'body' => [],
+                        'flow' => ['2024', '2024'],
+                    ],
+                    'second' => [
+                        'uri' => 'page://self/b',
+                        'code' => 200,
+                        'path' => '/b',
+                        'body' => [],
+                        'flow' => 'flow-b',
+                    ],
+                ];
+            }
+        }
+        PHP);
+        file_put_contents(
+            $goldenDir . '/first-item.stree.txt',
+            "link_request get 'page://self/'\n├── resource_request get 'page://self/index'\n├── resource_request post 'page://self/save'\n└── close link_response\n",
+        );
+
+        $result = $this->runCli([
+            '--out=' . $outDir,
+            '--stories=' . $storiesFile,
+            '--golden=' . $goldenDir,
+            '--alps-url=https://example.test/a.html?tag={flow}&noembed=0#diagram',
+            '--alps-embed',
+        ]);
+
+        $this->assertSame(0, $result['exit'], $result['output']);
+        $index = (string) file_get_contents($outDir . '/index.md');
+        $this->assertStringContainsString('Story (2) · Flow (2)', $index);
+        $this->assertStringContainsString('| **2024** [↗](https://example.test/a.html?tag=2024&noembed=0#diagram "ALPS Diagram") | |', $index);
+        $this->assertStringContainsString('| **flow-b** [↗](https://example.test/a.html?tag=flow-b&noembed=0#diagram "ALPS Diagram") | |', $index);
+        $firstRow = '| [first \\[item\\]](first-item.md) | `/` → `/save` → `200 /items[0]` |';
+        $this->assertSame(1, substr_count($index, $firstRow), $index);
+        $this->assertStringContainsString('| [second](second.md) | `/b` → `200 /b` |', $index);
+
+        $page = (string) file_get_contents($outDir . '/first-item.md');
+        $this->assertStringContainsString('<iframe src="https://example.test/a.html?tag=2024&amp;noembed=0&amp;embed=1#diagram" title="ALPS Diagram: 2024"', $page);
+
+        $plain = $this->runCli([
+            '--out=' . $outDir,
+            '--stories=' . $storiesFile,
+            '--golden=' . $goldenDir,
+        ]);
+        $this->assertSame(0, $plain['exit'], $plain['output']);
+        $this->assertStringContainsString("| **2024** | |\n" . $firstRow, (string) file_get_contents($outDir . '/index.md'));
     }
 
     public function testEscapesYamlSpecialCharsInFrontMatterTitle(): void
@@ -240,7 +327,7 @@ final class StoryReportCliTest extends TestCase
 
         $this->assertSame(0, $result['exit'], $result['output']);
         $page = (string) file_get_contents($outDir . '/checkout-guest-flow.md');
-        $this->assertTrue(str_starts_with($page, "---\ntitle: \"checkout: \\\"guest\\\" \\\\ flow\"\n---\n\n[Story Report](index.md)\n\n# checkout: \"guest\" \\ flow\n"));
+        $this->assertTrue(str_starts_with($page, "---\ntitle: \"checkout: \\\"guest\\\" \\\\ flow\"\n---\n\n[Story Docs](index.md)\n\n# checkout: \"guest\" \\ flow\n"));
     }
 
     public function testRejectsReservedIndexSlugCollision(): void
@@ -263,7 +350,7 @@ final class StoryReportCliTest extends TestCase
     {
         $help = $this->runCli(['--help']);
         $this->assertSame(0, $help['exit']);
-        $this->assertStringContainsString('Usage: story-report', $help['output']);
+        $this->assertStringContainsString('Usage: story-docs', $help['output']);
         $this->assertStringContainsString('--method=', $help['output']);
         $this->assertStringContainsString('https://bearsunday.github.io/BEAR.DevTools/story-testing', $help['output']);
 
@@ -274,6 +361,10 @@ final class StoryReportCliTest extends TestCase
         $badAlps = $this->runCli(['--alps-url=https://example.test/alps.html']);
         $this->assertSame(1, $badAlps['exit']);
         $this->assertStringContainsString('--alps-url must contain {flow} placeholder', $badAlps['output']);
+
+        $badEmbed = $this->runCli(['--alps-embed']);
+        $this->assertSame(1, $badEmbed['exit']);
+        $this->assertStringContainsString('--alps-embed requires --alps-url', $badEmbed['output']);
     }
 
     /**
@@ -283,7 +374,7 @@ final class StoryReportCliTest extends TestCase
      */
     private function runCli(array $args): array
     {
-        $bin = dirname(__DIR__, 2) . '/bin/story-report';
+        $bin = dirname(__DIR__, 2) . '/bin/story-docs';
         $parts = [escapeshellarg(PHP_BINARY), escapeshellarg($bin)];
         foreach ($args as $arg) {
             $parts[] = escapeshellarg($arg);

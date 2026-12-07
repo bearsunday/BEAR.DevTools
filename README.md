@@ -1,6 +1,6 @@
 # BEAR.DevTools
 
-Development tools and utilities for BEAR.Sunday framework applications: URI-driven story testing with living Markdown reports, an HTTP resource client, and the Halo visual resource inspector.
+Development tools and utilities for BEAR.Sunday framework applications: URI-driven story testing with living Markdown Story Docs, an HTTP resource client, and the Halo visual resource inspector.
 
 [![Latest Stable Version](https://poser.pugx.org/bear/devtools/v/stable)](https://packagist.org/packages/bear/devtools)
 [![Total Downloads](https://poser.pugx.org/bear/devtools/downloads)](https://packagist.org/packages/bear/devtools)
@@ -8,7 +8,7 @@ Development tools and utilities for BEAR.Sunday framework applications: URI-driv
 
 - [Documentation](https://bearsunday.github.io/BEAR.DevTools/)
 - [Story Testing Guide](https://bearsunday.github.io/BEAR.DevTools/story-testing)
-- [Live Sample Story Report](https://bearsunday.github.io/BEAR.DevTools/stories/)
+- [Live Sample Story Docs](https://bearsunday.github.io/BEAR.DevTools/stories/)
 
 ## Installation
 
@@ -56,19 +56,20 @@ final class Stories
 
 Run the same `Stories.php` across all three layers using the ready-to-copy templates under [`template/tests/Story/`](template/tests/Story/) — [`ResourceStoryTest.php`](template/tests/Story/ResourceStoryTest.php) (`StoryResource`), [`HttpStoryTest.php`](template/tests/Story/HttpStoryTest.php) (`HttpResource` over HAL/JSON), and [`HtmlStoryTest.php`](template/tests/Story/HtmlStoryTest.php) (`HttpResource` over rendered HTML). See the [Story Testing Guide](https://bearsunday.github.io/BEAR.DevTools/story-testing) for setup, redaction, and hooks.
 
-#### Approval Snapshots & Story Reports
+#### Approval Snapshots & Story Docs
 
-When a golden snapshot is missing or differs, `assertStory()` writes the received `stree` output under `var/tmp/story-received/` and fails without mutating tracked files under `tests/Story/golden/`. Use the bundled CLIs to promote reviewed snapshots and generate a Markdown report (`docs/stories/index.md` + `<slug>.md`):
+When a golden snapshot is missing or differs, `assertStory()` writes the received `stree` output under `var/tmp/story-received/` and fails without mutating tracked files under `tests/Story/golden/`. Use the bundled CLIs to promote reviewed snapshots and generate Markdown Story Docs (`docs/stories/index.md` + `<slug>.md`):
 
 ```bash
 vendor/bin/story-accept           # promote all received snapshots
 vendor/bin/story-accept cart      # promote matching snapshots only
 
-vendor/bin/story-report \
-  --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title'
+vendor/bin/story-docs \
+  --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title' \
+  --alps-embed
 ```
 
-See the [Story Testing guide](https://bearsunday.github.io/BEAR.DevTools/story-testing) and the [live sample report](https://bearsunday.github.io/BEAR.DevTools/stories/) for full details on options, HTML stories, redaction, and GitHub Pages publishing.
+See the [Story Testing guide](https://bearsunday.github.io/BEAR.DevTools/story-testing) and the [live sample Story Docs](https://bearsunday.github.io/BEAR.DevTools/stories/) for full details on options, HTML stories, redaction, and GitHub Pages publishing.
 
 ---
 

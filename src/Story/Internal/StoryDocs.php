@@ -19,7 +19,7 @@ use function trim;
 
 /**
  * @psalm-import-type LoadedStory from StoryLoader
- * @psalm-type ReportEntry = array{
+ * @psalm-type StoryEntry = array{
  *     title: string,
  *     slug: string,
  *     uri: string|null,
@@ -33,7 +33,7 @@ use function trim;
  * }
  * @internal
  */
-final class StoryReport
+final class StoryDocs
 {
     private readonly string $goldenDir;
     private readonly string $httpLogDir;
@@ -46,12 +46,13 @@ final class StoryReport
         string $httpLogDir,
         string $htmlLogDir,
         string|null $alpsUrlTemplate = null,
+        string|null $alpsEmbedUrlTemplate = null,
     ) {
         $this->goldenDir = rtrim($goldenDir, '/\\');
         $this->httpLogDir = rtrim($httpLogDir, '/\\');
         $this->htmlLogDir = rtrim($htmlLogDir, '/\\');
         $this->indexRenderer = new StoryIndexRenderer($alpsUrlTemplate);
-        $this->pageRenderer = new StoryPageRenderer($alpsUrlTemplate);
+        $this->pageRenderer = new StoryPageRenderer($alpsUrlTemplate, $alpsEmbedUrlTemplate);
     }
 
     /**
@@ -66,7 +67,7 @@ final class StoryReport
 
         $target = rtrim($outDir, '/\\');
         if (! is_dir($target) && ! mkdir($target, 0777, true) && ! is_dir($target)) {
-            throw new StoryException(sprintf('Failed to create report directory %s.', $target));
+            throw new StoryException(sprintf('Failed to create Story Docs directory %s.', $target));
         }
 
         $generated = ['index.md'];
@@ -83,7 +84,7 @@ final class StoryReport
     /**
      * @param list<string> $methods
      *
-     * @return list<ReportEntry>
+     * @return list<StoryEntry>
      */
     private function collectEntries(string|null $storiesFile, array $methods): array
     {
@@ -112,7 +113,7 @@ final class StoryReport
         return array_values($entries);
     }
 
-    /** @param list<ReportEntry> $entries */
+    /** @param list<StoryEntry> $entries */
     private function assertNoReservedSlugs(array $entries): void
     {
         foreach ($entries as $entry) {
@@ -125,7 +126,7 @@ final class StoryReport
     /**
      * @param list<string> $flows
      *
-     * @return ReportEntry
+     * @return StoryEntry
      */
     private function buildEntry(
         string $title,
@@ -160,7 +161,7 @@ final class StoryReport
     private function writeFile(string $path, string $content): void
     {
         if (file_put_contents($path, $content) === false) {
-            throw new StoryException(sprintf('Failed to write report file %s.', $path));
+            throw new StoryException(sprintf('Failed to write Story Docs file %s.', $path));
         }
     }
 }

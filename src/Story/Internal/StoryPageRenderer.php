@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\Dev\Story\Internal;
 
 use function array_map;
+use function htmlspecialchars;
 use function implode;
 use function is_string;
 use function max;
@@ -18,10 +19,11 @@ use function str_replace;
 use function strlen;
 use function substr_count;
 
+use const ENT_QUOTES;
 use const PHP_URL_PATH;
 
 /**
- * @psalm-import-type ReportEntry from StoryReport
+ * @psalm-import-type StoryEntry from StoryDocs
  * @internal
  */
 final class StoryPageRenderer
@@ -31,10 +33,11 @@ final class StoryPageRenderer
 
     public function __construct(
         private readonly string|null $alpsUrlTemplate = null,
+        private readonly string|null $alpsEmbedUrlTemplate = null,
     ) {
     }
 
-    /** @param ReportEntry $entry */
+    /** @param StoryEntry $entry */
     public function render(array $entry): string
     {
         $lines = [
@@ -42,7 +45,7 @@ final class StoryPageRenderer
             'title: ' . self::yamlQuote($entry['title']),
             '---',
             '',
-            '[Story Report](index.md)',
+            '[Story Docs](index.md)',
             '',
             '# ' . $entry['title'],
             '',
@@ -53,6 +56,7 @@ final class StoryPageRenderer
         }
 
         $this->appendMeta($lines, $entry);
+        $this->appendEmbeddedDiagram($lines, $entry['flows']);
 
         if ($entry['stree'] !== null) {
             $treeLines = self::lineCount($entry['stree']);
@@ -73,7 +77,7 @@ final class StoryPageRenderer
 
     /**
      * @param list<string> $lines
-     * @param ReportEntry  $entry
+     * @param StoryEntry   $entry
      */
     private function appendMeta(array &$lines, array $entry): void
     {
@@ -94,7 +98,7 @@ final class StoryPageRenderer
     }
 
     /**
-     * @param ReportEntry $entry
+     * @param StoryEntry $entry
      *
      * @return list<string>
      */
@@ -135,6 +139,27 @@ final class StoryPageRenderer
     private function flowLabel(): string
     {
         return $this->alpsUrlTemplate !== null && $this->alpsUrlTemplate !== '' ? 'Diagram' : 'Flow';
+    }
+
+    /**
+     * @param list<string> $lines
+     * @param list<string> $flows
+     */
+    private function appendEmbeddedDiagram(array &$lines, array $flows): void
+    {
+        if ($flows === [] || $this->alpsEmbedUrlTemplate === null || $this->alpsEmbedUrlTemplate === '') {
+            return;
+        }
+
+        $joined = implode(',', array_map(rawurlencode(...), $flows));
+        $src = htmlspecialchars(str_replace('{flow}', $joined, $this->alpsEmbedUrlTemplate), ENT_QUOTES, 'UTF-8');
+        $title = htmlspecialchars('ALPS Diagram: ' . implode(', ', $flows), ENT_QUOTES, 'UTF-8');
+        $lines[] = sprintf(
+            '<iframe src="%s" title="%s" loading="lazy" style="width:100%%;height:120px;border:0"></iframe>',
+            $src,
+            $title,
+        );
+        $lines[] = '';
     }
 
     /** @param list<string> $lines */

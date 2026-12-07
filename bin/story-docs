@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 use BEAR\Dev\Story\Exception\StoryException;
-use BEAR\Dev\Story\Internal\StoryReport;
+use BEAR\Dev\Story\Internal\StoryDocs;
 
 $autoload = $GLOBALS['_composer_autoload_path']
     ?? (static function (): string {
@@ -18,7 +18,7 @@ $autoload = $GLOBALS['_composer_autoload_path']
     })();
 
 if (! is_string($autoload) || ! is_readable($autoload)) {
-    fwrite(STDERR, "story-report: Composer autoloader not found. Run 'composer install' first.\n");
+    fwrite(STDERR, "story-docs: Composer autoloader not found. Run 'composer install' first.\n");
     exit(1);
 }
 
@@ -32,15 +32,16 @@ $goldenDir = $projectRoot . '/tests/Story/golden';
 $httpLogDir = $projectRoot . '/tests/Http/log/http';
 $htmlLogDir = $projectRoot . '/tests/Http/log/html';
 $alpsUrl = null;
+$alpsEmbed = false;
 /** @var list<string> $methods */
 $methods = [];
 
 foreach (array_slice($argv, 1) as $arg) {
     if ($arg === '-h' || $arg === '--help') {
         echo <<<'HELP'
-Usage: story-report [options]
+Usage: story-docs [options]
 
-Generate Markdown story reports (index.md + <slug>.md) combining Stories metadata,
+Generate Markdown Story Docs (index.md + <slug>.md) combining Stories metadata,
 approved Semantic Log snapshots (*.stree.txt), and per-story HTTP logs (*.log).
 
 Options:
@@ -51,6 +52,7 @@ Options:
   --http-log=<dir>         Per-story API HTTP log directory (default: <projectRoot>/tests/Http/log/http)
   --html-log=<dir>         Per-story HTML HTTP log directory (default: <projectRoot>/tests/Http/log/html)
   --alps-url=<template>    ALPS diagram URL template with {flow} placeholder
+  --alps-embed             Embed filtered ALPS diagram iframe on each story page (requires --alps-url)
   -h, --help               Show this help message
 
 Docs: https://bearsunday.github.io/BEAR.DevTools/story-testing
@@ -101,22 +103,40 @@ HELP;
         continue;
     }
 
+    if ($arg === '--alps-embed') {
+        $alpsEmbed = true;
+        continue;
+    }
+
     fwrite(STDERR, 'Unknown option: ' . $arg . "\n");
     exit(1);
 }
 
-if ($alpsUrl !== null && ! str_contains($alpsUrl, '{flow}')) {
-    fwrite(STDERR, "story-report: --alps-url must contain {flow} placeholder.\n");
+if ($alpsEmbed && $alpsUrl === null) {
+    fwrite(STDERR, "story-docs: --alps-embed requires --alps-url.\n");
     exit(1);
 }
 
+if ($alpsUrl !== null && ! str_contains($alpsUrl, '{flow}')) {
+    fwrite(STDERR, "story-docs: --alps-url must contain {flow} placeholder.\n");
+    exit(1);
+}
+
+$alpsEmbedUrl = null;
+if ($alpsEmbed && $alpsUrl !== null) {
+    [$beforeFragment, $fragment] = array_pad(explode('#', $alpsUrl, 2), 2, null);
+    $alpsEmbedUrl = preg_match('/[?&]embed=/', $beforeFragment) === 1
+        ? $alpsUrl
+        : $beforeFragment . (str_contains($beforeFragment, '?') ? '&' : '?') . 'embed=1' . ($fragment === null ? '' : '#' . $fragment);
+}
+
 $resolvedStories = $storiesExplicit || is_file($storiesFile) ? $storiesFile : null;
-$report = new StoryReport($goldenDir, $httpLogDir, $htmlLogDir, $alpsUrl);
+$docs = new StoryDocs($goldenDir, $httpLogDir, $htmlLogDir, $alpsUrl, $alpsEmbedUrl);
 
 try {
-    $generated = $report->generate($outDir, $resolvedStories, $methods);
+    $generated = $docs->generate($outDir, $resolvedStories, $methods);
 } catch (StoryException $e) {
-    fwrite(STDERR, 'story-report: ' . $e->getMessage() . "\n");
+    fwrite(STDERR, 'story-docs: ' . $e->getMessage() . "\n");
     exit(1);
 }
 

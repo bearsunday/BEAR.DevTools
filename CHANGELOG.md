@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0.html),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Story testing: list stories in a `Stories` DataProvider and extend `AbstractStoryTest`. `assertStory()` follows the `#link=` links of a URI and compares its Semantic Log with an approved golden snapshot in `tests/Story/golden/`; the same stories run in process with `StoryResource` and over HTTP with `HttpResource`.
+- `vendor/bin/story-accept` promotes reviewed snapshots into `tests/Story/golden/`.
+- `vendor/bin/story-docs` generates Markdown Story Docs (`docs/stories/`) from the stories, golden snapshots and HTTP logs. `--alps-url` links each flow to its ALPS diagram, and `--alps-embed` embeds the diagram on each story page.
+- `HttpResource::create()` starts a built-in server on a free port, and `AbstractStoryTest::storyLog()` gives each story its own HTTP log file.
+
+### Changed
+- Requires ext-mbstring, ext-tokenizer, bear/package (moved from require-dev), bear/event-sourcing, koriym/semantic-logger and ray/di 2.19.
+
 ## [1.6.1] - 2026-12-01
 
 ### Fixed

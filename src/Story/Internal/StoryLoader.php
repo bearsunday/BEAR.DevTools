@@ -10,6 +10,8 @@ use ReflectionMethod;
 
 use function array_keys;
 use function array_slice;
+use function array_unique;
+use function array_values;
 use function class_exists;
 use function in_array;
 use function is_array;
@@ -201,6 +203,6 @@ final class StoryLoader
             $flows[] = $item;
         }
 
-        return $flows;
+        return array_values(array_unique($flows));
     }
 }

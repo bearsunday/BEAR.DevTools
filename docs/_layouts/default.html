@@ -8,6 +8,23 @@
 {% seo %}
     <link rel="stylesheet" href="{{ "/assets/css/style.css?v=" | append: site.github.build_revision | relative_url }}">
     {% include head-custom.html %}
+    <style>
+      iframe[title^="ALPS Diagram"] {
+        display: block;
+        border: 1px solid #d0d7de !important;
+        border-radius: 6px;
+        background: #ffffff;
+      }
+      .markdown-body table tr:has(> td:first-child > strong:first-child) {
+        background: #f6f8fa;
+      }
+      .markdown-body table tr:has(> td:first-child > strong:first-child) > td:first-child {
+        border-right: 0;
+      }
+      .markdown-body table tr:has(> td:first-child > strong:first-child) > td:last-child {
+        border-left: 0;
+      }
+    </style>
   </head>
   <body>
     <div class="container-lg px-3 my-5 markdown-body">
@@ -15,5 +32,13 @@
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/anchor-js/4.1.0/anchor.min.js" integrity="sha256-lZaRhKri35AyJSypXXs4o6OPFTbTmUoltBbDCbdzegg=" crossorigin="anonymous"></script>
     <script>anchors.add();</script>
+    <script>
+      addEventListener('message', (e) => {
+        if (e.data?.type !== 'diagramResized' || typeof e.data.height !== 'number') return;
+        for (const frame of document.querySelectorAll('iframe')) {
+          if (frame.contentWindow === e.source) frame.style.height = e.data.height + 'px';
+        }
+      });
+    </script>
   </body>
 </html>
