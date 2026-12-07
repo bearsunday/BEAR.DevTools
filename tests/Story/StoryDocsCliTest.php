@@ -264,7 +264,7 @@ final class StoryDocsCliTest extends TestCase
                         'flow' => ['2024', '2024'],
                     ],
                     'second' => [
-                        'uri' => 'page://self/b',
+                        'uri' => 'page://self/b#link=self:next,self:back',
                         'code' => 200,
                         'path' => '/b',
                         'body' => [],
@@ -280,7 +280,7 @@ final class StoryDocsCliTest extends TestCase
         );
         file_put_contents(
             $goldenDir . '/second.stree.txt',
-            "link_request get 'page://self/b'\n├── resource_request get 'page://self/b'\n├── resource_request get 'page://self/o'\\''reilly' ← tests/Story/LinkStories.php:12\n└── resource_request get 'page://self/b'\n",
+            "link_request get 'page://self/b#link=self:next,self:back'\n├── resource_request get 'page://self/b'\n├── resource_request get 'page://self/o'\\''reilly' ← tests/Story/LinkStories.php:12\n└── resource_request get 'page://self/b'\n",
         );
 
         $result = $this->runCli([
@@ -587,7 +587,7 @@ final class StoryDocsCliTest extends TestCase
                         'body' => [],
                     ],
                     'stays on index' => [
-                        'uri' => 'page://self/index',
+                        'uri' => 'page://self/index#link=self:doPut',
                         'code' => 200,
                         'path' => '/',
                         'body' => [],
@@ -636,7 +636,7 @@ final class StoryDocsCliTest extends TestCase
             $goldenDir . '/post-then-item.stree.txt',
             "link_request get 'page://self/index'\n├── resource_request get 'page://self/index'\n├── resource_request post 'page://self/'\n├── resource_request get 'page://self/nowhere'\n└── resource_request get 'page://self/item?id=1'\n",
         );
-        file_put_contents($goldenDir . '/stays-on-index.stree.txt', "link_request get 'page://self/index'\n└── resource_request put 'page://self/index'\n");
+        file_put_contents($goldenDir . '/stays-on-index.stree.txt', "link_request get 'page://self/index#link=self:doPut'\n└── resource_request put 'page://self/index'\n");
         $plainGet = "resource_request get 'page://self/item?id=1'\n├── resource_request get 'page://self/nowhere'\n└── close resource_response\n";
         file_put_contents($goldenDir . '/gets-one-page.stree.txt', $plainGet);
         file_put_contents($goldenDir . '/orphan-get.stree.txt', $plainGet);
@@ -771,6 +771,18 @@ final class StoryDocsCliTest extends TestCase
                         'path' => '/item',
                         'body' => [],
                     ],
+                    'one page from a link snapshot' => [
+                        'uri' => 'page://self/index',
+                        'code' => 200,
+                        'path' => '/index',
+                        'body' => [],
+                    ],
+                    'a value that reads as a request' => [
+                        'uri' => 'page://self/form#link=self:goItem',
+                        'code' => 200,
+                        'path' => '/item',
+                        'body' => [],
+                    ],
                 ];
             }
         }
@@ -792,6 +804,14 @@ final class StoryDocsCliTest extends TestCase
             $goldenDir . '/links-from-a-plain-snapshot.stree.txt',
             "resource_request get 'page://self/index'\n├── resource_request get 'page://self/nowhere'\n└── close resource_response\n",
         );
+        file_put_contents(
+            $goldenDir . '/one-page-from-a-link-snapshot.stree.txt',
+            "link_request get 'page://self/index#link=self:goItem'\n├── resource_request get 'page://self/index'\n└── resource_request get 'page://self/item?id=1'\n",
+        );
+        file_put_contents(
+            $goldenDir . '/a-value-that-reads-as-a-request.stree.txt',
+            "link_request get 'page://self/form#link=self:goItem'\n├── resource_request get 'page://self/form'\n│   ├── params.note: one\nresource_request two\n│   └── close resource_response\n└── resource_request get 'page://self/item?id=1'\n",
+        );
 
         $result = $this->runCli([
             '--out=' . $outDir,
@@ -806,6 +826,8 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString('| [seeds before one page](seeds-before-one-page.md) | /item `200` |', $index);
         $this->assertStringContainsString('| [starts without a scheme](starts-without-a-scheme.md) | /<br>/item `200` |', $index);
         $this->assertStringContainsString('| [links from a plain snapshot](links-from-a-plain-snapshot.md) | /<br>/item `200` |', $index);
+        $this->assertStringContainsString('| [one page from a link snapshot](one-page-from-a-link-snapshot.md) | / `200` |', $index);
+        $this->assertStringContainsString('| [a value that reads as a request](a-value-that-reads-as-a-request.md) | /form<br>/item `200` |', $index);
         $blob = 'https://example.test/blob/main/tests/Fake/app/src/Resource/Page/';
         $formPage = sprintf('[/form](%sForm.php#L%d)', $blob, (new ReflectionMethod(Form::class, 'onGet'))->getStartLine());
         $indexPage = sprintf('[/](%sIndex.php#L%d)', $blob, (new ReflectionMethod(Index::class, 'onGet'))->getStartLine());
@@ -814,6 +836,8 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString("**Flow**\n\n{$itemEnd}\n\n", (string) file_get_contents($outDir . '/seeds-before-one-page.md'));
         $this->assertStringContainsString("**Flow**\n\n{$indexPage}<br>\n{$itemEnd}\n\n", (string) file_get_contents($outDir . '/starts-without-a-scheme.md'));
         $this->assertStringContainsString("**Flow**\n\n{$indexPage}<br>\n/item `200`\n\n", (string) file_get_contents($outDir . '/links-from-a-plain-snapshot.md'));
+        $this->assertStringContainsString("**Flow**\n\n{$indexPage} `200`\n\n", (string) file_get_contents($outDir . '/one-page-from-a-link-snapshot.md'));
+        $this->assertStringContainsString("**Flow**\n\n{$formPage}<br>\n{$itemEnd}\n\n", (string) file_get_contents($outDir . '/a-value-that-reads-as-a-request.md'));
     }
 
     public function testRunsThroughTheComposerBinProxyAndLinksOnlyTheAppsOwnCode(): void

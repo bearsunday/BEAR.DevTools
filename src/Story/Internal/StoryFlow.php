@@ -48,7 +48,7 @@ final class StoryFlow
     private const LINK_ROOT = 'link_request ';
 
     /** A value with a line break continues at the start of the next line, so a root is told by its request. */
-    private const ROOT = '/^(?:resource|link)_request /mu';
+    private const ROOT = "/^(?:resource|link)_request \S+ '/mu";
     private const POSIX_QUOTED_APOSTROPHE = "'\\''";
     private const DIRECTORY_INDEX = '#/index\z#';
 
@@ -287,8 +287,8 @@ final class StoryFlow
             return null;
         }
 
-        if ($stree !== null) {
-            return preg_match(self::ROOT_REQUEST, $stree, $match) === 1 ? $this->page($match[1], $match[2]) : null;
+        if ($stree !== null && preg_match(self::ROOT_REQUEST, $stree, $match) === 1) {
+            return $this->page($match[1], $match[2]);
         }
 
         return $uri === null ? null : $this->samePage($this->storyPage($uri), (string) $entry['path']);
