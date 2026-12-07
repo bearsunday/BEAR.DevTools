@@ -17,6 +17,7 @@ use Ray\Aop\NullInterceptor;
 use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
 
+use function str_repeat;
 use function substr;
 use function substr_count;
 
@@ -82,6 +83,12 @@ class HaloRendererTest extends TestCase
             '<body> in the head' => ['<html><head><!-- <body> --><script>var t = \'<body class="x">\';</script></head><body><h1>Shop</h1></body></html>', '</head><body>'],
             '<body> in a comment after the head' => ['<html><head></head><!-- <body class="preview"> --><body><h1>Shop</h1></body></html>', '--><body>'],
             '<body> in a script after the head' => ['<html><head></head><script>var s = \'<body class="preview">\';</script><body><h1>Shop</h1></body></html>', '</script><body>'],
+            '<body> in a style after the head' => ['<html><head></head><style>/* <body id="fake"> */</style><body class="real"><h1>Shop</h1></body></html>', '<body class="real">'],
+            '</head> in a head script' => ['<html><head><script>var s = \'</head><body id="fake">\';</script></head><body class="real"><h1>Shop</h1></body></html>', '<body class="real">'],
+            'custom element named script-*' => ['<html><head></head><script-loader src="a"></script-loader><body class="real"><h1>Shop</h1></body></html>', '<body class="real">'],
+            'empty comment <!-->' => ['<html><head></head><!--><body class="real"><p>x</p><!-- c --></body></html>', '<body class="real">'],
+            'comment closed by --!>' => ['<html><head></head><!-- a --!><body class="real"><h1>Shop</h1></body></html>', '<body class="real">'],
+            'large script before the body' => ['<html><head></head><script>' . str_repeat('var a = 1; ', 150000) . '</script><body class="real"><h1>Shop</h1></body></html>', '</script><body class="real">'],
             'upper case' => ['<HTML><HEAD></HEAD><BODY CLASS=X><H1>Shop</H1></BODY></HTML>', '<BODY CLASS=X>'],
         ];
     }

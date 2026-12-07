@@ -29,14 +29,12 @@ use function json_decode;
 use function json_encode;
 use function number_format;
 use function preg_match;
-use function preg_match_all;
 use function preg_replace;
 use function preg_replace_callback;
 use function rawurlencode;
 use function setcookie;
 use function spl_object_hash;
 use function str_replace;
-use function stripos;
 use function strlen;
 use function substr_replace;
 use function time;
@@ -49,7 +47,6 @@ use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 use const PHP_SAPI;
 use const PREG_OFFSET_CAPTURE;
-use const PREG_SET_ORDER;
 
 final class HaloRenderer implements RenderInterface
 {
@@ -59,10 +56,11 @@ final class HaloRenderer implements RenderInterface
     private const BADGE_INTERCEPTORS = '<span class="halo-badge">Interceptors</span>';
     private const BADGE_PROFILE = '<span class="halo-badge">Profile</span>';
     private const DIV_WELL = '<div style="padding:10px;">';
-    private const HEAD_END_TAG = '</head>';
 
-    /** Comments and scripts are matched so that a `<body` inside them is passed over */
-    private const BODY_START_TAG = '/<!--.*?(?:-->|\z)|<script\b.*?(?:<\/script\s*>|\z)|(?P<body><body(?=[\s>\/])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>)/is';
+    /** Comments, scripts and styles are passed over, so a tag written inside them is never matched */
+    private const SKIP_RAW_TEXT = '(?:<!--(?:>|->|(?:[^-]++|-(?!->|-!>))*+(?:--!?>|\z))|<(script|style)(?=[\s>\/])(?:[^<]++|<(?!\/\1[\s>\/]))*+(?:<\/\1[^>]*+>|\z))(*SKIP)(*FAIL)|';
+    private const HEAD_END_TAG = '/' . self::SKIP_RAW_TEXT . '<\/head\s*+>/i';
+    private const BODY_START_TAG = '/' . self::SKIP_RAW_TEXT . '<body(?=[\s>\/])(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>/i';
 
     public function __construct(
         #[Named('original')]
@@ -115,8 +113,8 @@ final class HaloRenderer implements RenderInterface
 
     private function addJsDevTools(string $body): string
     {
-        $headEnd = stripos($body, self::HEAD_END_TAG);
-        if ($headEnd === false) {
+        $headEnd = $this->findTag(self::HEAD_END_TAG, $body, 0);
+        if ($headEnd === null) {
             return $body;
         }
 
@@ -132,7 +130,7 @@ final class HaloRenderer implements RenderInterface
 
 EOT;
 
-        return substr_replace($body, "\n{$toolLoad}", $headEnd, 0);
+        return substr_replace($body, "\n{$toolLoad}", $headEnd[1], 0);
     }
 
     private function addHalo(string $body, ResourceObject $ro, string $templateFile): string
@@ -227,17 +225,29 @@ EOT;
 
     private function insertAfterBodyTag(string $body, string $halo): string
     {
-        $headEnd = stripos($body, self::HEAD_END_TAG);
-        preg_match_all(self::BODY_START_TAG, $body, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE, $headEnd === false ? 0 : $headEnd);
-        foreach ($matches as $match) {
-            if (isset($match['body']) && $match['body'][1] >= 0) {
-                [$tag, $offset] = $match['body'];
-
-                return substr_replace($body, $halo, $offset + strlen($tag), 0);
-            }
+        $headEnd = $this->findTag(self::HEAD_END_TAG, $body, 0);
+        $bodyTag = $this->findTag(self::BODY_START_TAG, $body, $headEnd === null ? 0 : $headEnd[1] + strlen($headEnd[0]));
+        if ($bodyTag === null) {
+            return $halo . $body;
         }
 
-        return $halo . $body;
+        [$tag, $offset] = $bodyTag;
+
+        return substr_replace($body, $halo, $offset + strlen($tag), 0);
+    }
+
+    /**
+     * @param non-empty-string $pattern
+     *
+     * @return array{0: string, 1: int}|null The matched tag and its offset
+     */
+    private function findTag(string $pattern, string $html, int $offset): array|null
+    {
+        if (preg_match($pattern, $html, $match, PREG_OFFSET_CAPTURE, $offset) !== 1) {
+            return null;
+        }
+
+        return $match[0];
     }
 
     private function getStatus(mixed $body): string
