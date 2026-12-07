@@ -1,5 +1,7 @@
 <?php
 
+/** Readies tests/Fake/app for a test run; tests/bootstrap.php runs it each time. */
+
 $appDir = dirname(__DIR__);
 
 // The fake app's prod contexts boot from scripts compiled with the resources of the day; a resource added since

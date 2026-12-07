@@ -1,6 +1,12 @@
 #!/usr/bin/env php
 <?php
 
+/**
+ * Generates Markdown Story Docs from the Stories metadata, approved Semantic Log snapshots and per-story HTTP logs.
+ *
+ * @see https://bearsunday.github.io/BEAR.DevTools/story-testing
+ */
+
 declare(strict_types=1);
 
 use BEAR\Dev\Story\Exception\StoryException;

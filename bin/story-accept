@@ -1,6 +1,12 @@
 #!/usr/bin/env php
 <?php
 
+/**
+ * Promotes reviewed story snapshots from var/tmp/story-received/ into tests/Story/golden/.
+ *
+ * @see https://bearsunday.github.io/BEAR.DevTools/story-testing
+ */
+
 declare(strict_types=1);
 
 use BEAR\Dev\Story\Internal\GoldenFiles;
