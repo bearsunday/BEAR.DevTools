@@ -26,6 +26,7 @@ final class Stories
                 'path' => '/index',
                 'body' => ['greeting' => 'Hello BEAR'],
                 'description' => 'Starts at the index page and follows its goIndex link.',
+                'flow' => 'flow-greeting',
             ],
         ];
     }
