@@ -1,0 +1,15 @@
+<section class="panel">
+    <h2>Featured Beans</h2>
+    <div class="products">
+    {% for product in products %}
+        <div class="product">
+            <div class="swatch" style="background: {{ product.color }}"></div>
+            <div class="info">
+                <div class="name">{{ product.name }}</div>
+                <div class="note">{{ product.note }}</div>
+                <div class="row"><span class="price">¥{{ product.price|number_format }}</span><span class="add">Add to cart</span></div>
+            </div>
+        </div>
+    {% endfor %}
+    </div>
+</section>

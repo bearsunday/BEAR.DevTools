@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Requires ext-mbstring, ext-tokenizer, bear/package (moved from require-dev), bear/event-sourcing, koriym/semantic-logger and ray/di 2.19.
 
+### Fixed
+- Halo puts its frame right after a `<body>` tag that has attributes, such as `<body class="...">`.
+- `HaloModule` accepts a module that is already built, such as `new HaloModule(new AppModule())`.
+- Halo no longer loads Bootstrap, jQuery or glyphicons from a CDN; its own inline CSS styles only the Halo frame and toolbar, so the page keeps its own styles.
+
 ## [1.6.1] - 2026-12-01
 
 ### Fixed

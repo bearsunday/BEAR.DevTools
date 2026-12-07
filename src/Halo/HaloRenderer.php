@@ -18,6 +18,7 @@ use ReflectionObject;
 use function array_walk_recursive;
 use function assert;
 use function class_exists;
+use function file_get_contents;
 use function highlight_string;
 use function htmlspecialchars;
 use function is_array;
@@ -33,8 +34,9 @@ use function preg_replace_callback;
 use function rawurlencode;
 use function setcookie;
 use function spl_object_hash;
-use function str_contains;
 use function str_replace;
+use function strlen;
+use function substr_replace;
 use function time;
 
 use const ENT_HTML5;
@@ -43,18 +45,37 @@ use const ENT_SUBSTITUTE;
 use const JSON_PRETTY_PRINT;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
-use const PHP_EOL;
 use const PHP_SAPI;
+use const PREG_OFFSET_CAPTURE;
 
 final class HaloRenderer implements RenderInterface
 {
     private const HALO_KEY = 'halo';
     private const HALO_COOKIE_KEY = '_bear_sunday_disable_halo';
 
-    private const RESOURCE_LABEL = 'label-success';
-    private const BADGE_INTERCEPTORS = '<span class="badge badge-info">Interceptors</span>';
-    private const BADGE_PROFILE = '<span class="badge badge-info">Profile</span>';
+    private const BADGE_INTERCEPTORS = '<span class="halo-badge">Interceptors</span>';
+    private const BADGE_PROFILE = '<span class="halo-badge">Profile</span>';
     private const DIV_WELL = '<div style="padding:10px;">';
+
+    /** HTML whitespace; PCRE's \s also matches the vertical tab */
+    private const WS = '[\t\n\f\r ]';
+    private const ATTRS = '(?:' . self::WS . '++|\/|[^\t\n\f\r \/>][^\t\n\f\r \/>=]*+(?:' . self::WS . '*+=' . self::WS . '*+(?:"[^"]*+"|\'[^\']*+\'|[^\t\n\f\r >]*+))?)*+';
+
+    private const TAG_NAME_END = '(?=[\t\n\f\r \/>])';
+    private const DOUBLE_ESCAPED = '[^<-]*+(?:(?:-(?!->)|<(?!\/script' . self::TAG_NAME_END . '))[^<-]*+)*+';
+
+    /** A script's <!-- … --> may hold a <script>…</script> pair whose end tag does not end the script, as the HTML tokenizer reads it */
+    private const ESCAPED = '<!--(?:-*+>|[^<-]*+(?:(?:-(?!->)|<(?!\/?script' . self::TAG_NAME_END . ')|<script' . self::TAG_NAME_END . self::DOUBLE_ESCAPED . '<\/script' . self::TAG_NAME_END . ')[^<-]*+)*+(?:-->|<script' . self::TAG_NAME_END . self::DOUBLE_ESCAPED . '(?:-->|\z)|\z|(?=<\/script' . self::TAG_NAME_END . ')))';
+    private const SCRIPT = '<script' . self::TAG_NAME_END . self::ATTRS . '>[^<]*+(?:(?:<(?!\/script' . self::TAG_NAME_END . '|!--)|' . self::ESCAPED . ')[^<]*+)*+(?:<\/script[^>]*+(?:>|\z)|\z)';
+    private const RAW_TEXT = '<(style|textarea|title)' . self::TAG_NAME_END . self::ATTRS . '>[^<]*+(?:<(?!\/\1' . self::TAG_NAME_END . ')[^<]*+)*+(?:<\/\1[^>]*+(?:>|\z)|\z)';
+
+    /** Comments, bogus comments such as <!doctype> and <?xml?>, and the text of raw-text elements, whose tags are never matched */
+    private const SKIP_TEXT = '(?:<!--(?:>|->|[^-]*+(?:-(?!->|-!>)[^-]*+)*+(?:--!?>|\z))|<(?:\?|!(?!--))[^>]*+(?:>|\z)|' . self::SCRIPT . '|' . self::RAW_TEXT . ')(*SKIP)(*FAIL)|';
+
+    /** Other start tags are read whole, so a tag written in an attribute value is never matched */
+    private const SKIP_START_TAG = '|<[a-z][^\t\n\f\r \/>]*+' . self::ATTRS . '>(*SKIP)(*FAIL)';
+    private const HEAD_END_TAG = '/' . self::SKIP_TEXT . '<\/head' . self::TAG_NAME_END . self::ATTRS . '>' . self::SKIP_START_TAG . '/i';
+    private const BODY_START_TAG = '/' . self::SKIP_TEXT . '<body' . self::TAG_NAME_END . self::ATTRS . '>' . self::SKIP_START_TAG . '/i';
 
     public function __construct(
         #[Named('original')]
@@ -107,33 +128,33 @@ final class HaloRenderer implements RenderInterface
 
     private function addJsDevTools(string $body): string
     {
-        if (! str_contains($body, '<head>')) {
+        $headEnd = $this->findTag(self::HEAD_END_TAG, $body, 0);
+        if ($headEnd === null) {
             return $body;
         }
 
-        $bootstrapCss = '<link href="https://koriym.github.io/BEAR.Package/assets/css/bootstrap.bear.css" rel="stylesheet">' . PHP_EOL .
-            '<link href="https://koriym.github.io/BEAR.Package/assets/css/bear.dev.css" rel="stylesheet">' . PHP_EOL;
-        $bootstrapCss .= str_contains($body, 'glyphicons.css') ? '' : '<link href="https://netdna.bootstrapcdn.com/bootstrap/3.0.0/css/bootstrap-glyphicons.css" rel="stylesheet">' . PHP_EOL;
-        $tabJs = str_contains($body, '/assets/js/bootstrap-tab.js') ? '' : '<script src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/2.3.1/js/bootstrap-tab.js"></script>' . PHP_EOL;
-        $themeCss = '<link href="https://netdna.bootstrapcdn.com/bootswatch/3.0.0/united/bootstrap.min.css" rel="stylesheet">';
+        $css = (string) file_get_contents(__DIR__ . '/halo.css');
+        $js = (string) file_get_contents(__DIR__ . '/halo.js');
         $toolLoad = <<<EOT
 <!-- BEAR.Sunday dev tools -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/1.7.1/jquery.min.js"></script>
-{$bootstrapCss}{$tabJs}{$themeCss}
+<style>
+{$css}</style>
+<script>
+{$js}</script>
 <!-- /BEAR.Sunday dev tools -->
+
 EOT;
 
-        return str_replace('</head>', "\n{$toolLoad}</head>", $body);
+        return substr_replace($body, "\n{$toolLoad}", $headEnd[1], 0);
     }
 
     private function addHalo(string $body, ResourceObject $ro, string $templateFile): string
     {
-        return $this->addResourceMetaInfo($ro, self::RESOURCE_LABEL, $templateFile, $body);
+        return $this->addResourceMetaInfo($ro, $templateFile, $body);
     }
 
     private function addResourceMetaInfo(
         ResourceObject $ro,
-        string $labelColor,
         string $templateFile,
         string $body
     ): string {
@@ -168,52 +189,46 @@ EOT;
         );
         $resourceBodyHtml = highlight_string($resourceBody, true);
         $info = $this->getResourceInfo($ro);
-        $editTemplate = $templateFile ? <<<EOT
-<a href="{$templateLink}"><span class="glyphicon glyphicon-file"
-        rel="tooltip" title="Edit {$templateTitle}"></span></a>
-EOT : '<span style="color: lightgray" class="glyphicon glyphicon-file"></span>';
+        $editTemplate = $templateFile ?
+            "<a href=\"{$templateLink}\" title=\"Edit {$templateTitle}\">Template</a>" :
+            '<span class="halo-disabled">Template</span>';
         $result = <<<EOT
 <!-- resource:{$resourceName} -->
 <div class="bearsunday">
-<div class="toolbar">
-    <span class="label {$labelColor}">{$resourceName}</span>
-    <a data-toggle="tab" href="#{$resourceKey}_body" class="home"><span class="glyphicon glyphicon-home"
-    rel="tooltip" title="Home"></span></a>
-    <a data-toggle="tab" href="#{$resourceKey}_var"><span class="glyphicon glyphicon-zoom-in" rel="tooltip"
-    title="Status"></span></a>
-    <a data-toggle="tab" href="#{$resourceKey}_html"><span class="glyphicon glyphicon-font" rel="tooltip"
-    title="View"></span></a>
-    <a data-toggle="tab" href="#{$resourceKey}_info"><span class="glyphicon glyphicon-info-sign" rel="tooltip"
-    title="Info"></span></a>
-    <span class="edit">
-        <a href="{$codeLink}"><span class="glyphicon glyphicon-edit"
-        rel="tooltip" title="Edit {$codeTitle}"></span></a>
+<div class="halo-toolbar">
+    <span class="halo-uri">{$resourceName}</span>
+    <a data-halo-tab href="#{$resourceKey}_body" class="halo-tab-active">Body</a>
+    <a data-halo-tab href="#{$resourceKey}_var">State</a>
+    <a data-halo-tab href="#{$resourceKey}_html">View</a>
+    <a data-halo-tab href="#{$resourceKey}_info">Info</a>
+    <span class="halo-edit">
+        <a href="{$codeLink}" title="Edit {$codeTitle}">Code</a>
         {$editTemplate}
     </span>
 </div>
 
-<div class="tab-content frame">
-    <div id="{$resourceKey}_body" class="tab-pane fade active in">
+<div class="halo-frame">
+    <div id="{$resourceKey}_body" class="halo-pane halo-pane-active">
     <!-- resource_body_start -->
 EOT;
-        $result = str_contains($body, '<body>') ? str_replace('<body>', '<body>' . $result, $body) : $result . $body;
+        $result = $this->insertAfterBodyTag($body, $result);
         $label = <<<EOT
 <!-- resource_body_end -->
 <!-- /resource:'{$resourceName}' -->
 <!-- resource_tab_start -->
     </div>
-    <div id="{$resourceKey}_var" class="tab-pane">
-        <div class="tab-wrap">
-            <span class="badge badge-info">State</span><br>{$var}
+    <div id="{$resourceKey}_var" class="halo-pane">
+        <div class="halo-tab-wrap">
+            <span class="halo-badge">State</span>{$var}
         </div>
     </div>
-    <div id="{$resourceKey}_html" class="tab-pane">
-        <div class="tab-wrap">
-            <span class="badge badge-info">View</span><br>{$resourceBodyHtml}
+    <div id="{$resourceKey}_html" class="halo-pane">
+        <div class="halo-tab-wrap">
+            <span class="halo-badge">View</span>{$resourceBodyHtml}
         </div>
     </div>
-    <div id="{$resourceKey}_info" class="tab-pane">
-        <div class="tab-wrap">{$info}</div>
+    <div id="{$resourceKey}_info" class="halo-pane">
+        <div class="halo-tab-wrap">{$info}</div>
     </div>
 </div>
 </div>
@@ -221,6 +236,33 @@ EOT;
 EOT;
 
         return $result . $label;
+    }
+
+    private function insertAfterBodyTag(string $body, string $halo): string
+    {
+        $headEnd = $this->findTag(self::HEAD_END_TAG, $body, 0);
+        $bodyTag = $this->findTag(self::BODY_START_TAG, $body, $headEnd === null ? 0 : $headEnd[1] + strlen($headEnd[0]));
+        if ($bodyTag === null) {
+            return $halo . $body;
+        }
+
+        [$tag, $offset] = $bodyTag;
+
+        return substr_replace($body, $halo, $offset + strlen($tag), 0);
+    }
+
+    /**
+     * @param non-empty-string $pattern
+     *
+     * @return array{0: string, 1: int}|null The matched tag and its offset
+     */
+    private function findTag(string $pattern, string $html, int $offset): array|null
+    {
+        if (preg_match($pattern, $html, $match, PREG_OFFSET_CAPTURE, $offset) !== 1) {
+            return null;
+        }
+
+        return $match[0];
     }
 
     private function getStatus(mixed $body): string
@@ -310,8 +352,8 @@ EOT;
             number_format((float) $ro->headers[DevInvoker::HEADER_MEMORY_USAGE]) : 0;
 
         $html .= <<<EOT
-    <li><span class="glyphicon glyphicon-time"></span>  {$time} sec</li>
-    <li><span class="glyphicon glyphicon-signal"></span> {$memory} bytes</li>
+    <li>Time: {$time} sec</li>
+    <li>Memory: {$memory} bytes</li>
 EOT;
         // profile id
         if (isset($ro->headers[DevInvoker::HEADER_PROFILE_ID])) {

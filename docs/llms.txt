@@ -10,16 +10,9 @@ BEAR.DevTools is a development package for the BEAR.Sunday PHP framework that pr
 
 ### 1. Halo Module - Visual Resource Inspector
 
-The Halo module creates a visual debugging interface around HTML representations of BEAR.Sunday resources. This concept is inspired by the Seaside Smalltalk web framework.
+Halo draws a frame around every HTML representation where it is rendered. A page that embeds app resources with `#[Embed]` shows one frame for the page and one nested frame for each embedded resource, so the composition of the page is visible on the page itself. The concept comes from the Seaside Smalltalk web framework.
 
-**Key Features:**
-- Visual frames around rendered resources
-- Resource metadata display (status, representation, interceptors)
-- Direct links to resource class and template editors
-- Performance profiling integration
-- Real-time resource state inspection
-
-**Usage:**
+**Enable:**
 ```php
 use BEAR\Dev\Halo\HaloModule;
 use Ray\Di\AbstractModule;
@@ -32,6 +25,27 @@ class DevModule extends AbstractModule
     }
 }
 ```
+
+`HaloModule` also accepts a module that is already built, e.g. `new HaloModule(new AppModule())`; the renderer bound to `RenderInterface` is kept and wrapped.
+
+Open a page with `?halo=1` to turn Halo on; a cookie keeps it on for later requests. `?halo=0` turns it off.
+
+**Toolbar of each frame:**
+- The resource URI
+- `Body` (the rendered view), `State` (the resource body as JSON; embedded requests appear as `[uri]`), `View` (the HTML source), `Info` (interceptors per method, execution time, memory, XHProf run link when available)
+- `Code` and `Template` open the resource class and its template in PhpStorm (`phpstorm://open?file=...`)
+
+Each tab switches only its own frame. Halo inlines its CSS and JS into `<head>`; they style only Halo's own elements (`.bearsunday`, `.halo-*`) and load nothing from outside, so the host page's styles are unchanged. The frame is inserted right after the `<body ...>` tag, attributes included.
+
+**Sample:** `tests/Fake/app` has a shop page (`page://self/shop`) that embeds `app://self/products`, `app://self/cart` and `app://self/news`, each rendered by its own Twig template (`var/templates/Page/Shop.html.twig`, `var/templates/App/*.html.twig`). After `composer install` and one `vendor/bin/phpunit` run (which installs the fake app's dependencies):
+
+```bash
+mkdir -p tests/Fake/app/var/tmp/dev-twig-app
+php -S 127.0.0.1:8080 -t tests/Fake/app/public-twig tests/Fake/app/public-twig/index.php
+# open http://127.0.0.1:8080/shop?halo=1
+```
+
+`HaloModuleTest::testEmbeddedResourcesAreFramedInsideThePage` checks that the three app frames are inside the page frame.
 
 ### 2. HttpResource Client - HTTP Testing Utility
 
@@ -129,7 +143,7 @@ docs/
 └── stories/           # Live sample Story Docs generated from template/tests/Story/
 └── llms.txt           # AI/LLM documentation
 src/
-├── Halo/              # Visual debugging interface (HaloModule, HaloRenderer, TemplateLocator)
+├── Halo/              # Visual debugging interface (HaloModule, HaloRenderer, TemplateLocator, inline halo.css/halo.js)
 ├── Html/              # Link header rendering and HTML link auditing
 ├── Http/              # HttpResource (with ::create()), AbstractWorkflowTest, HrefExtractor, Exception/
 ├── Story/             # AbstractStoryTest, StoryResource (with ::create()), Exception/, Internal/

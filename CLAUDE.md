@@ -68,7 +68,8 @@ src/
 ├── Halo/           # Visual debugging interface
 │   ├── HaloModule.php
 │   ├── HaloRenderer.php
-│   └── TemplateLocator.php
+│   ├── TemplateLocator.php
+│   └── halo.css, halo.js  # Inlined into <head>; style and switch only Halo's own elements
 ├── Html/           # Link header rendering and HTML link auditing
 │   ├── LinkHeaderModule.php
 │   ├── LinkHeaderRenderer.php
