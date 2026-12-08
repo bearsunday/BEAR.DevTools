@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Requires ext-mbstring, ext-tokenizer, bear/package (moved from require-dev), bear/event-sourcing, koriym/semantic-logger and ray/di 2.19.
+- Marked `DevInvoker`, `QueryMerger`, `Uri`, `Halo\HaloRenderer`, `Halo\TemplateLocator`, `Html\HtmlAffordance`, `Html\HtmlLinkAuditor`, `Html\LinkHeaderRenderer`, `Html\ErrorLogHtmlLinkAuditLogger`, `Http\CreateResponse` and `Http\HrefExtractor` as `@internal`; applications use them through `HaloModule`, `LinkHeaderModule` and `HttpResource`.
 
 ### Fixed
 - Halo puts its frame right after a `<body>` tag that has attributes, such as `<body class="...">`.

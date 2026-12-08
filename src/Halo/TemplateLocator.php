@@ -17,6 +17,7 @@ use function str_replace;
 use function strlen;
 use function substr;
 
+/** @internal */
 final class TemplateLocator
 {
     /**

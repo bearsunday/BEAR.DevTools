@@ -23,6 +23,7 @@ use function trim;
 use const ENT_HTML5;
 use const ENT_QUOTES;
 
+/** @internal */
 final class HrefExtractor
 {
     /** The rel's href from HAL `_links`, then an HTML `<a>`, `<area>` or `<link>`, then the `Link` header */

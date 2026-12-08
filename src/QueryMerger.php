@@ -10,6 +10,7 @@ use function parse_url;
 use const PHP_URL_PATH;
 use const PHP_URL_QUERY;
 
+/** @internal */
 final class QueryMerger
 {
     /** @param array<string, mixed> $query */

@@ -143,15 +143,12 @@ docs/
 └── stories/           # Live sample Story Docs generated from template/tests/Story/
 └── llms.txt           # AI/LLM documentation
 src/
-├── Halo/              # Visual debugging interface (HaloModule, HaloRenderer, TemplateLocator, inline halo.css/halo.js)
+├── Halo/              # Visual debugging interface (HaloModule, inline halo.css/halo.js)
 ├── Html/              # Link header rendering and HTML link auditing
-├── Http/              # HttpResource (with ::create()), AbstractWorkflowTest, HrefExtractor, Exception/
+├── Http/              # HttpResource (with ::create()), AbstractWorkflowTest, Exception/
 ├── Story/             # AbstractStoryTest, StoryResource (with ::create()), Exception/, Internal/
 ├── DeclaredMethodLinker.php
-├── DevInvoker.php
-├── QueryMerger.php
-├── Types.php
-└── Uri.php
+└── Types.php
 template/tests/Story/  # Ready-to-copy Stories.php, ResourceStoryTest.php, HttpStoryTest.php, HtmlStoryTest.php, golden/
 tests/                 # Comprehensive test suite
 ```
