@@ -634,7 +634,7 @@ final class StoryDocsCliTest extends TestCase
         PHP);
         file_put_contents(
             $goldenDir . '/post-then-item.stree.txt',
-            "link_request get 'page://self/index'\n├── resource_request get 'page://self/index'\n├── resource_request post 'page://self/'\n├── resource_request get 'page://self/nowhere'\n└── resource_request get 'page://self/item?id=1'\n",
+            "link_request get 'page://self/index'\n├── resource_request get 'page://self/index'\n│   └── resource_request get 'app://self/news'\n├── resource_request post 'page://self/'\n├── resource_request get 'page://self/nowhere'\n└── resource_request get 'page://self/item?id=1'\n",
         );
         file_put_contents($goldenDir . '/stays-on-index.stree.txt', "link_request get 'page://self/index#link=self:doPut'\n└── resource_request put 'page://self/index'\n");
         $plainGet = "resource_request get 'page://self/item?id=1'\n├── resource_request get 'page://self/nowhere'\n└── close resource_response\n";
