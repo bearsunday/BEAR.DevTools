@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0.html),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.7.0] - 2026-12-08
 
 ### Added
 - Story testing: list stories in a `Stories` DataProvider and extend `AbstractStoryTest`. `assertStory()` follows the `#link=` links of a URI and compares its Semantic Log with an approved golden snapshot in `tests/Story/golden/`; the same stories run in process with `StoryResource` and over HTTP with `HttpResource`.
