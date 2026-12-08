@@ -22,6 +22,8 @@ use const PHP_EOL;
 
 /**
  * Create ResourceObject from curl output
+ *
+ * @internal
  */
 final class CreateResponse
 {

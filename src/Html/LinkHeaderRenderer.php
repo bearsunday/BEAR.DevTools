@@ -22,6 +22,7 @@ use function substr;
 use function ucfirst;
 use function uri_template;
 
+/** @internal */
 final class LinkHeaderRenderer implements RenderInterface
 {
     private const HEADER = 'Link';

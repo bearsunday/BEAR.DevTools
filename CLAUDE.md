@@ -67,20 +67,20 @@ $ro = $resource->post('/users', ['name' => 'John', 'email' => 'john@example.com'
 src/
 ├── Halo/           # Visual debugging interface
 │   ├── HaloModule.php
-│   ├── HaloRenderer.php
-│   ├── TemplateLocator.php
+│   ├── HaloRenderer.php     # Wraps each rendered resource in the Halo frame (internal)
+│   ├── TemplateLocator.php  # Finds the template of a resource for the editor link (internal)
 │   └── halo.css, halo.js  # Inlined into <head>; style and switch only Halo's own elements
 ├── Html/           # Link header rendering and HTML link auditing
 │   ├── LinkHeaderModule.php
-│   ├── LinkHeaderRenderer.php
-│   ├── HtmlLinkAuditor.php
-│   ├── HtmlAffordance.php   # The links and forms of an HTML page, with the fields each form sends
+│   ├── LinkHeaderRenderer.php # Sends the links of a resource as a Link header (internal)
+│   ├── HtmlLinkAuditor.php  # Warns about Link header links the HTML has no link or form for (internal)
+│   ├── HtmlAffordance.php   # The links and forms of an HTML page, with the fields each form sends (internal)
 │   └── HtmlTagScanner.php   # Comment-aware tag scanner and attribute tokenizer (internal)
 ├── Http/           # HTTP testing utilities
 │   ├── HttpResource.php
-│   ├── CreateResponse.php
+│   ├── CreateResponse.php   # Builds a ResourceObject from curl output (internal)
 │   ├── CurlCommand.php      # The curl command a request is logged as, secret header values hidden (internal)
-│   ├── HrefExtractor.php    # Resolves a link rel from HAL, semantic HTML or a Link header
+│   ├── HrefExtractor.php    # Resolves a link rel from HAL, semantic HTML or a Link header (internal)
 │   ├── LinkFollower.php     # Follows the links of a `#link=` fragment over HTTP (internal)
 │   ├── LocalServerHost.php  # Allocates a free loopback host:port and caches built-in servers (internal)
 │   ├── MultipartForm.php    # multipart/form-data fields of a query that carries a file (internal)
@@ -93,19 +93,22 @@ src/
 │   └── Internal/
 │       ├── DeclaredClasses.php    # Extracts declared class names from a PHP file via tokenizer (internal)
 │       ├── GoldenFiles.php        # Manages golden/received *.stree.txt files and log slugs (internal)
+│       ├── PageIdentity.php       # When two requests show one page of a Flow (internal)
+│       ├── SourceUrl.php          # The --source-url link of the resource method a request runs (internal)
+│       ├── StoryDocs.php          # Orchestrates docs/stories/index.md + <slug>.md generation (internal)
+│       ├── StoryFlow.php          # The pages a story passes through, one Markdown line each (internal)
 │       ├── StoryIndexRenderer.php # Renders docs/stories/index.md (internal)
-│       ├── StoryLoader.php        # Loads Stories.php DataProvider metadata for story-report (internal)
+│       ├── StoryLoader.php        # Loads Stories.php DataProvider metadata for story-docs (internal)
 │       ├── StoryModule.php        # Wraps an app module with DeclaredMethodLinker and ResourceObservationModule (internal)
 │       ├── StoryPageRenderer.php  # Renders per-story <slug>.md pages (internal)
-│       ├── StoryReport.php        # Orchestrates docs/stories/index.md + <slug>.md generation (internal)
 │       └── StoryTree.php          # Pure stree renderer and stabilizer for flushed LogJson (internal)
 ├── DeclaredLinks.php        # The links a #[Link] declares and the requests they make (internal)
 ├── DeclaredMethodLinker.php # Linker a test binds: follows each link with its declared method
-├── DevInvoker.php  # Development-specific resource invoker
+├── DevInvoker.php           # Development-specific resource invoker (internal)
 ├── LocationFollower.php     # Follows the Location of a 303 or 201, in process and over HTTP (internal)
-├── QueryMerger.php # Query parameter handling
-├── Types.php       # Psalm type aliases
-└── Uri.php         # URI utilities
+├── QueryMerger.php          # Query parameter handling (internal)
+├── Types.php                # Psalm type aliases
+└── Uri.php                  # URI utilities (internal)
 
 src-deprecated/     # Legacy components for backward compatibility
 template/          # Test templates and examples

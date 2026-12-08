@@ -75,7 +75,7 @@ $ro = $resource->post('/users', ['name' => 'John', 'email' => 'john@example.com'
 **Key Features:**
 - Write stories once (`Stories.php`), run in process (`StoryResource::create()`), over HAL+JSON (`HttpResource::create()`), and over HTML (`html-app` entrypoint following `<a>` and `<form>`)
 - Approval testing workflow: mismatches write to `var/tmp/story-received/` without mutating tracked goldens; promote reviewed snapshots with `vendor/bin/story-accept`
-- Dual observability: internal semantic log trees (`tests/Story/golden/*.stree.txt`) paired with per-test HTTP/HTML wire logs (`tests/Http/log/<test-name>.log`) containing reproducible `curl` commands and raw HTTP responses (with credential headers hidden)
+- Dual observability: internal semantic log trees (`tests/Story/golden/*.stree.txt`) paired with per-story HTTP/HTML wire logs (`tests/Http/log/http/<slug>.log`, `tests/Http/log/html/<slug>.log`) containing reproducible `curl` commands and raw HTTP responses (with credential headers hidden)
 - Ready-to-copy templates under `template/tests/Story/` and full guide at `https://bearsunday.github.io/BEAR.DevTools/story-testing`
 
 **Usage:**
@@ -104,7 +104,7 @@ final class HttpStoryTest extends ResourceStoryTest
 {
     protected function newResource(): ResourceInterface
     {
-        return HttpResource::create(dirname(__DIR__) . '/Http/index.php', dirname(__DIR__) . '/Http/log');
+        return HttpResource::create(dirname(__DIR__) . '/Http/index.php', $this->storyLog(dirname(__DIR__) . '/Http/log/http'));
     }
 }
 ```
@@ -115,13 +115,13 @@ final class HttpStoryTest extends ResourceStoryTest
 vendor/bin/phpunit tests/Story/
 
 # Inspect exact HTTP/HTML wire requests and responses (curl + headers + body)
-cat tests/Http/log/<test-name>.log
+cat tests/Http/log/http/<slug>.log
 
 # Promote reviewed snapshots into tests/Story/golden/
 vendor/bin/story-accept [filter]
 
-# Generate Markdown story report (docs/stories/index.md + <slug>.md)
-vendor/bin/story-report [--alps-url='https://.../alps.json.html?tag={flow}&tagOnly=1']
+# Generate Markdown Story Docs (docs/stories/index.md + <slug>.md)
+vendor/bin/story-docs [--alps-url='https://.../alps.json.html?tag={flow}&tagOnly=1' --alps-embed]
 ```
 
 ## Architecture
@@ -136,22 +136,19 @@ vendor/bin/story-report [--alps-url='https://.../alps.json.html?tag={flow}&tagOn
 ```
 bin/
 ├── story-accept       # CLI to promote received story snapshots into tests/Story/golden/
-└── story-report       # CLI to generate Markdown story reports (stree + HTTP/HTML logs + ALPS links)
+└── story-docs         # CLI to generate Markdown Story Docs (stree + HTTP/HTML logs + ALPS links/embed)
 docs/
 ├── index.md           # Documentation index
-├── story-testing.md   # Story testing, HTML stories, HTTP logs, story-accept, and story-report guide
-└── stories/           # Live sample story report generated from template/tests/Story/
+├── story-testing.md   # Story testing, HTML stories, HTTP logs, story-accept, and story-docs guide
+└── stories/           # Live sample Story Docs generated from template/tests/Story/
 └── llms.txt           # AI/LLM documentation
 src/
-├── Halo/              # Visual debugging interface (HaloModule, HaloRenderer, TemplateLocator, inline halo.css/halo.js)
+├── Halo/              # Visual debugging interface (HaloModule, inline halo.css/halo.js)
 ├── Html/              # Link header rendering and HTML link auditing
-├── Http/              # HttpResource (with ::create()), AbstractWorkflowTest, HrefExtractor, Exception/
+├── Http/              # HttpResource (with ::create()), AbstractWorkflowTest, Exception/
 ├── Story/             # AbstractStoryTest, StoryResource (with ::create()), Exception/, Internal/
 ├── DeclaredMethodLinker.php
-├── DevInvoker.php
-├── QueryMerger.php
-├── Types.php
-└── Uri.php
+└── Types.php
 template/tests/Story/  # Ready-to-copy Stories.php, ResourceStoryTest.php, HttpStoryTest.php, HtmlStoryTest.php, golden/
 tests/                 # Comprehensive test suite
 ```

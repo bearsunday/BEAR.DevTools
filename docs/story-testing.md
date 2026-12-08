@@ -1,6 +1,6 @@
 ---
-title: Story Testing & story-accept
-description: URI-driven link story testing and approval-based golden snapshot workflow in BEAR.DevTools
+title: Story Testing & Story Docs
+description: URI-driven link story testing, approval-based golden snapshots, and Markdown Story Docs in BEAR.DevTools
 ---
 
 # Story Testing
@@ -177,19 +177,20 @@ Credential headers (`Authorization`, `Cookie`, `X-Auth-Token`, etc.) are masked 
 - **Inside (`tests/Story/golden/*.stree.txt`)** — resource calls, parameters, domain transitions, and internal status codes (`Semantic Log`).
 - **On the wire (`tests/Http/log/http/*.log`, `tests/Http/log/html/*.log`)** — exact `curl` commands, HTTP headers, redirects, cookies, and rendered HAL/HTML payloads (`HTTP Log (API)` and `HTTP Log (HTML)`).
 
-## Story Report (`vendor/bin/story-report`)
+## Story Docs (`vendor/bin/story-docs`)
 
-Generate a self-contained Markdown report (`docs/stories/index.md` + `docs/stories/<slug>.md`) that combines each story's metadata (`description`, `flow`), optional ALPS diagram link, approved Semantic Log snapshot (`stree`), and full HTTP logs (API and HTML). See the [live sample report](stories/index.md) generated from `template/tests/Story/`.
+Generate self-contained Markdown Story Docs (`docs/stories/index.md` + `docs/stories/<slug>.md`) that combine each story's metadata (`description`, `flow`), optional ALPS diagram link and inline embed, approved Semantic Log snapshot (`stree`), and full HTTP logs (API and HTML). See the [live sample Story Docs](stories/index.md) generated from `template/tests/Story/`.
 
 ```bash
 vendor/bin/phpunit tests/Story/
-vendor/bin/story-report \
-  --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title'
+vendor/bin/story-docs \
+  --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title' \
+  --alps-embed
 ```
 
-> **Public data boundary:** Because HTTP logs include full raw responses (`Set-Cookie`, HTML hidden inputs, etc.) and story URIs may include query strings, publish generated reports to GitHub Pages only when tests run against public or synthetic fixtures. For runs containing sensitive data, keep the generated report as a private CI artifact instead.
+> **Public data boundary:** Because HTTP logs include full raw responses (`Set-Cookie`, HTML hidden inputs, etc.) and story URIs may include query strings, publish generated Story Docs to GitHub Pages only when tests run against public or synthetic fixtures. For runs containing sensitive data, keep the generated docs as a private CI artifact instead.
 
-In `Stories.php`, specify only the ALPS flow tag ID (`'flow' => 'flow-checkout'` or a list of tags) and optional `'description'` — never hardcode ALPS URLs in tests. Legacy `'alps'` row keys are accepted for compatibility but ignored by `story-report`; always use `--alps-url` to generate ALPS diagram links. Accept extra metadata keys in `testStory(..., mixed ...$meta)` so PHPUnit 10.5–13.5 passes them through cleanly:
+In `Stories.php`, specify only the ALPS flow tag ID (`'flow' => 'flow-checkout'` or a list of tags) and optional `'description'` — never hardcode ALPS URLs in tests. Legacy `'alps'` row keys are accepted for compatibility but ignored by `story-docs`; always use `--alps-url` to generate ALPS diagram links. On PHPUnit 11.5–13.5, accept extra metadata keys with `testStory(..., mixed ...$meta)`; on PHPUnit 10.5, declare explicit optional parameters (e.g. `string $description = '', string|array $flow = []`) to avoid variadic DataProvider deprecations. PHPUnit 10.5 passes the row values by position, so a row that sets `flow` must also set `description` before it:
 
 ```php
 'checkout' => [
@@ -213,6 +214,39 @@ When a `Stories` class also defines non-story DataProviders (such as error or up
 | `--http-log=<dir>` | `<projectRoot>/tests/Http/log/http` | Per-story API HTTP `.log` directory |
 | `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML HTTP `.log` directory |
 | `--alps-url=<template>` | *(none)* | ALPS diagram URL template with required `{flow}` placeholder |
+| `--alps-embed` | *(off)* | Embed a filtered ALPS diagram `<iframe>` (`embed=1`) on each story page (requires `--alps-url`) |
+| `--source-url=<template>` | *(none)* | Link each page under **Flow** on a story page to its resource method, with `{path}` or `{file}` and optional `{line}` |
+
+`--source-url` links each page to the method of its request, or of the last one when the story requests the page several times in a row, e.g. `onPost` when the story posts a form there. `{path}` is the file that declares the method, relative to the project root, `{file}` is its absolute path, and `{line}` is the line of the method. When the class has no such method, or gets it from `vendor/` or from outside the project, they point to the class instead:
+
+```bash
+vendor/bin/story-docs --source-url='https://github.com/acme/app/blob/main/{path}#L{line}'
+vendor/bin/story-docs --source-url='phpstorm://open?file={file}&line={line}'
+vendor/bin/story-docs --source-url='vscode://file/{file}:{line}'
+```
+
+The class of a page is `<namespace>Resource\<Scheme>\<Path>` for a `psr-4` namespace of `composer.json`. A page stays plain text when no such class exists or when another app served it (a host other than `self`). Editor links carry the absolute paths of your machine and github.com drops them, so keep the docs they are in local.
+
+When using `--alps-embed` on GitHub Pages with an `asd` diagram that supports `?embed=1`, add the following listener to your layout (e.g. `docs/_layouts/default.html`) so embedded frames resize automatically to each diagram's height:
+
+```html
+<script>
+addEventListener('message', (e) => {
+  if (e.data?.type !== 'diagramResized' || typeof e.data.height !== 'number') return;
+  for (const frame of document.querySelectorAll('iframe')) {
+    if (frame.contentWindow === e.source) frame.style.height = e.data.height + 'px';
+  }
+});
+</script>
+```
+
+`index.md` is plain GFM, so column widths come from your layout. To fit the index of a `--alps-url` run to the screen with a wider Story column and to shade the flow rows, add:
+
+```css
+.markdown-body table:has(a[title="ALPS Diagram"]) { display: table; table-layout: fixed; }
+.markdown-body table:has(a[title="ALPS Diagram"]) th:first-child { width: 60%; }
+.markdown-body table:has(a[title="ALPS Diagram"]) tr:has(> td:first-child > strong:first-child) { background: #f6f8fa; }
+```
 
 ## Golden Snapshots & `story-accept`
 

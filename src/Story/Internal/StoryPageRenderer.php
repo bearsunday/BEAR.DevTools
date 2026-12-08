@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace BEAR\Dev\Story\Internal;
 
 use function array_map;
+use function htmlspecialchars;
 use function implode;
-use function is_string;
 use function max;
-use function parse_url;
 use function preg_match_all;
 use function rawurlencode;
 use function rtrim;
@@ -18,23 +17,25 @@ use function str_replace;
 use function strlen;
 use function substr_count;
 
-use const PHP_URL_PATH;
+use const ENT_QUOTES;
 
 /**
- * @psalm-import-type ReportEntry from StoryReport
+ * @psalm-import-type StoryEntry from StoryDocs
  * @internal
  */
 final class StoryPageRenderer
 {
-    private const MAX_OPEN_TREE_LINES = 40;
-    private const MAX_INLINE_URI_LENGTH = 100;
+    private const DETAILS_OPEN = '<details open markdown="1">';
+    private const DETAILS_CLOSED = '<details markdown="1">';
 
     public function __construct(
+        private readonly StoryFlow $flow,
         private readonly string|null $alpsUrlTemplate = null,
+        private readonly string|null $alpsEmbedUrlTemplate = null,
     ) {
     }
 
-    /** @param ReportEntry $entry */
+    /** @param StoryEntry $entry */
     public function render(array $entry): string
     {
         $lines = [
@@ -42,7 +43,7 @@ final class StoryPageRenderer
             'title: ' . self::yamlQuote($entry['title']),
             '---',
             '',
-            '[Story Report](index.md)',
+            '[Story Docs](index.md)',
             '',
             '# ' . $entry['title'],
             '',
@@ -52,20 +53,21 @@ final class StoryPageRenderer
             $lines[] = '';
         }
 
-        $this->appendMeta($lines, $entry);
+        $this->appendDiagram($lines, $entry['flows']);
+        $this->appendFlow($lines, $entry);
+        self::appendStoryUri($lines, $entry['uri']);
 
         if ($entry['stree'] !== null) {
-            $treeLines = self::lineCount($entry['stree']);
-            $attrs = $treeLines <= self::MAX_OPEN_TREE_LINES ? ' open markdown="1"' : ' markdown="1"';
-            self::appendDetails($lines, sprintf('Semantic Log (%s)', self::plural($treeLines, 'line', 'lines')), $entry['stree'], $attrs);
+            $summary = sprintf('Semantic Log (%s)', self::plural(self::lineCount($entry['stree']), 'line', 'lines'));
+            self::appendDetails($lines, self::DETAILS_OPEN, $summary, $entry['stree']);
         }
 
         if ($entry['httpLog'] !== null) {
-            self::appendDetails($lines, sprintf('HTTP Log (API, %s)', self::logScale($entry['httpLog'])), $entry['httpLog']);
+            self::appendDetails($lines, self::DETAILS_CLOSED, sprintf('HTTP Log (API, %s)', self::logScale($entry['httpLog'])), $entry['httpLog']);
         }
 
         if ($entry['htmlLog'] !== null) {
-            self::appendDetails($lines, sprintf('HTTP Log (HTML, %s)', self::logScale($entry['htmlLog'])), $entry['htmlLog']);
+            self::appendDetails($lines, self::DETAILS_CLOSED, sprintf('HTTP Log (HTML, %s)', self::logScale($entry['htmlLog'])), $entry['htmlLog']);
         }
 
         return rtrim(implode("\n", $lines)) . "\n";
@@ -73,56 +75,45 @@ final class StoryPageRenderer
 
     /**
      * @param list<string> $lines
-     * @param ReportEntry  $entry
+     * @param StoryEntry   $entry
      */
-    private function appendMeta(array &$lines, array $entry): void
+    private function appendFlow(array &$lines, array $entry): void
     {
-        $meta = $this->collectMetaLines($entry);
-        if ($meta !== []) {
-            foreach ($meta as $line) {
-                $lines[] = $line;
-            }
-
-            $lines[] = '';
-        }
-
-        if ($entry['uri'] === null || strlen($entry['uri']) <= self::MAX_INLINE_URI_LENGTH) {
+        $flow = $this->flow->lines($entry);
+        if ($flow === []) {
             return;
         }
 
-        self::appendLongUri($lines, $entry['uri']);
+        $lines[] = '**Flow**';
+        $lines[] = '';
+        $lines[] = implode("<br>\n", $flow);
+        $lines[] = '';
     }
 
     /**
-     * @param ReportEntry $entry
-     *
-     * @return list<string>
+     * @param list<string> $lines
+     * @param list<string> $flows
      */
-    private function collectMetaLines(array $entry): array
+    private function appendDiagram(array &$lines, array $flows): void
     {
-        $meta = [];
-        if ($entry['uri'] !== null && strlen($entry['uri']) <= self::MAX_INLINE_URI_LENGTH) {
-            $meta[] = '- **Story URI**: `' . $entry['uri'] . '`';
+        if ($flows === []) {
+            return;
         }
 
-        if ($entry['uri'] !== null) {
-            $meta[] = '- **Start**: `' . self::startPath($entry['uri']) . '`';
-        }
-
-        if ($entry['code'] !== null && $entry['path'] !== null) {
-            $meta[] = sprintf('- **End**: `%d %s`', $entry['code'], $entry['path']);
-        }
-
-        if ($entry['flows'] !== []) {
-            $meta[] = sprintf('- **%s**: %s', $this->flowLabel(), $this->renderFlows($entry['flows']));
-        }
-
-        return $meta;
+        $lines[] = sprintf('**%s**', $this->flowLabel());
+        $lines[] = '';
+        $lines[] = $this->renderFlows($flows);
+        $lines[] = '';
+        $this->appendEmbeddedDiagram($lines, $flows);
     }
 
     /** @param list<string> $lines */
-    private static function appendLongUri(array &$lines, string $uri): void
+    private static function appendStoryUri(array &$lines, string|null $uri): void
     {
+        if ($uri === null) {
+            return;
+        }
+
         $fence = self::fence($uri);
         $lines[] = '**Story URI**';
         $lines[] = '';
@@ -134,15 +125,36 @@ final class StoryPageRenderer
 
     private function flowLabel(): string
     {
-        return $this->alpsUrlTemplate !== null && $this->alpsUrlTemplate !== '' ? 'Diagram' : 'Flow';
+        return $this->alpsUrlTemplate !== null && $this->alpsUrlTemplate !== '' ? 'Diagram' : 'Tag';
+    }
+
+    /**
+     * @param list<string> $lines
+     * @param list<string> $flows
+     */
+    private function appendEmbeddedDiagram(array &$lines, array $flows): void
+    {
+        if ($this->alpsEmbedUrlTemplate === null || $this->alpsEmbedUrlTemplate === '') {
+            return;
+        }
+
+        $joined = implode(',', array_map(rawurlencode(...), $flows));
+        $src = htmlspecialchars(str_replace('{flow}', $joined, $this->alpsEmbedUrlTemplate), ENT_QUOTES, 'UTF-8');
+        $title = htmlspecialchars('ALPS Diagram: ' . implode(', ', $flows), ENT_QUOTES, 'UTF-8');
+        $lines[] = sprintf(
+            '<iframe src="%s" title="%s" loading="lazy" style="display:block;width:100%%;height:120px;border:0;margin-bottom:16px"></iframe>',
+            $src,
+            $title,
+        );
+        $lines[] = '';
     }
 
     /** @param list<string> $lines */
-    private static function appendDetails(array &$lines, string $summary, string $content, string $attrs = ' markdown="1"'): void
+    private static function appendDetails(array &$lines, string $detailsTag, string $summary, string $content): void
     {
         $trimmed = rtrim($content);
         $fence = self::fence($trimmed);
-        $lines[] = sprintf('<details%s><summary>%s</summary>', $attrs, $summary);
+        $lines[] = sprintf('%s<summary>%s</summary>', $detailsTag, $summary);
         $lines[] = '';
         $lines[] = $fence . 'text';
         $lines[] = $trimmed;
@@ -196,13 +208,6 @@ final class StoryPageRenderer
     private static function plural(int $count, string $singular, string $plural): string
     {
         return sprintf('%d %s', $count, $count === 1 ? $singular : $plural);
-    }
-
-    private static function startPath(string $uri): string
-    {
-        $path = parse_url($uri, PHP_URL_PATH);
-
-        return is_string($path) && $path !== '' ? $path : '/';
     }
 
     private static function yamlQuote(string $value): string

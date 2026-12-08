@@ -20,6 +20,7 @@ use function trim;
 
 use const PHP_URL_QUERY;
 
+/** @internal */
 final readonly class HtmlAffordance
 {
     /** The field that would turn a POST form into another method; an HTML form submits GET or POST only */

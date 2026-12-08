@@ -1,6 +1,12 @@
 #!/usr/bin/env php
 <?php
 
+/**
+ * Promotes reviewed story snapshots from var/tmp/story-received/ into tests/Story/golden/.
+ *
+ * @see https://bearsunday.github.io/BEAR.DevTools/story-testing
+ */
+
 declare(strict_types=1);
 
 use BEAR\Dev\Story\Internal\GoldenFiles;
@@ -23,7 +29,7 @@ if (! is_string($autoload) || ! is_readable($autoload)) {
 
 require_once $autoload;
 
-$projectRoot = dirname($autoload, 2);
+$projectRoot = dirname((string) realpath($autoload), 2);
 $goldenDir = $projectRoot . '/tests/Story/golden';
 $receivedDir = $projectRoot . '/var/tmp/story-received';
 $filter = null;

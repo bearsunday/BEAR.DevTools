@@ -7,6 +7,7 @@ namespace BEAR\Dev\Html;
 use function is_string;
 use function strtolower;
 
+/** @internal */
 final readonly class HtmlLinkAuditor
 {
     public function __construct(

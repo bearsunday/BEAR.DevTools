@@ -38,7 +38,7 @@
     },
     "bin": [
         "bin/story-accept",
-        "bin/story-report"
+        "bin/story-docs"
     ],
     "autoload-dev": {
         "psr-4": {

@@ -48,6 +48,7 @@ use const JSON_UNESCAPED_UNICODE;
 use const PHP_SAPI;
 use const PREG_OFFSET_CAPTURE;
 
+/** @internal */
 final class HaloRenderer implements RenderInterface
 {
     private const HALO_KEY = 'halo';
