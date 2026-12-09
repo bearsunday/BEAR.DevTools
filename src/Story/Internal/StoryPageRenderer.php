@@ -79,7 +79,7 @@ final class StoryPageRenderer
             self::appendDetails($lines, self::DETAILS_CLOSED, sprintf('HTTP Log (HTML, %s)', self::logScale($entry['htmlLog'])), $entry['htmlLog']);
         }
 
-        $lines = [...$lines, ...$this->screenLog->lines($screens)];
+        $lines = [...$lines, ...$this->screenLog->lines($screens, $alps->html())];
 
         return rtrim(implode("\n", $lines)) . "\n";
     }

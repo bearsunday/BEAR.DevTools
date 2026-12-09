@@ -92,14 +92,14 @@ final class ScreenLogTest extends TestCase
 
         $this->assertSame(
             [
-                ['Top', 'Top page', 200, null, null],
-                ['Shopping', 'Shopping cart', 200, 'doCheckout', 'Check out'],
-                ['Contact', 'Contact form', 200, 'goContact', 'See the contact form'],
-                ['Contact', 'Contact form', 400, 'doSubmit', 'Send'],
-                ['/missing', null, 404, 'goMissing', null],
-                ['Done', 'Thank you', 200, 'goDone', null],
+                ['/', 'Top', 'Top page', 200, null, null],
+                ['/shopping', 'Shopping', 'Shopping cart', 200, 'doCheckout', 'Check out'],
+                ['/contact', 'Contact', 'Contact form', 200, 'goContact', 'See the contact form'],
+                ['/contact', 'Contact', 'Contact form', 400, 'doSubmit', 'Send'],
+                ['/missing', null, null, 404, 'goMissing', null],
+                ['/done', 'Done', 'Thank you', 200, 'goDone', null],
             ],
-            array_map(static fn (array $figure): array => [$figure['label'], $figure['title'], $figure['code'], $figure['rel'], $figure['relTitle']], $figures),
+            array_map(static fn (array $figure): array => [$figure['path'], $figure['state'], $figure['title'], $figure['code'], $figure['rel'], $figure['relTitle']], $figures),
         );
         $this->assertFileExists($this->tempDir . '/docs/screens/checkout/06.png');
         $this->assertSame([], $screenLog->notices());

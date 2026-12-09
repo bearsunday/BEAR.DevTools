@@ -20,7 +20,7 @@ use CURLFile;
  * @psalm-type LinkedRels = array<string, non-empty-list<string>>
  * @psalm-type LoggedRequest = array{method: string, path: string, ro: ResourceObject}
  * @psalm-type LoggedScreen = array{file: string, path: string, code: int, html: string, rel: string|null}
- * @psalm-type ScreenFigure = array{src: string, width: int, label: string, title: string|null, code: int, rel: string|null, relTitle: string|null}
+ * @psalm-type ScreenFigure = array{src: string, width: int, path: string, state: string|null, title: string|null, code: int, rel: string|null, relTitle: string|null}
  */
 final class Types
 {

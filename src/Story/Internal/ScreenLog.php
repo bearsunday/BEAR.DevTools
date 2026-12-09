@@ -104,7 +104,8 @@ final class ScreenLog
         return [
             'src' => $src,
             'width' => $width,
-            'label' => $state ?? $screen['path'],
+            'path' => $screen['path'],
+            'state' => $state,
             'title' => $state === null ? null : $this->alps->title($state),
             'code' => $screen['code'],
             'rel' => $screen['rel'],

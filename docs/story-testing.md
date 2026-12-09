@@ -253,6 +253,8 @@ addEventListener('message', (e) => {
 - `alps.svg` at the top of `index.md`, linked to `alps.html` when it is there
 - `alps.<flow>.svg` on the story pages of that flow, linked to its `--alps-url` page when given, unless `--alps-embed` embeds the diagram instead
 
+github.com fits the images to the page; a layout of your own needs `img { max-width: 100%; height: auto; }` for that.
+
 `asd` writes `alps.html` and `alps.svg` next to `alps.json`. The diagram of a flow needs `asd` 2.4 or later and its own name:
 
 ```bash
@@ -282,7 +284,7 @@ vendor/bin/story-docs
 
 A screen is an HTML response that the story does not leave by following its `Location`. `story-screens` serves each logged page at its own URL, together with the files in `public/`, so that the pages get their CSS, fonts and images; it does not run the application. It writes `tests/Http/log/screen/<slug>/01.png`, `02.png`, … at 1280×900. `story-docs` copies them to `docs/stories/screens/<slug>/`.
 
-Each screen is captioned with the `id` and `title` of the ALPS state it shows, and each step between two screens with the `title` and `id` of the link the story followed, both read from `alps.json` in `--alps=<dir>`. A screen whose state is not found is captioned with its path, and `story-docs` says so when there is no `alps.json`.
+Each screen is captioned with the `id` and `title` of the ALPS state it shows, and each step between two screens with the `id` and `title` of the link the story followed, both read from `alps.json` in `--alps=<dir>`. Each `id` links to its descriptor in `alps.html` when that is there too. A screen whose state is not found is captioned with its path, and `story-docs` says so when there is no `alps.json`.
 
 `story-screens` uses the Chrome of `CHROME_PATH`, else Google Chrome or Chromium where it is usually installed or on the `PATH`. Without Chrome it takes nothing and says so. When a story has a different number of screens than screenshots, `story-docs` leaves the Screen Log out of that page and says so. It cannot tell when the screens changed but their number did not, so run `story-screens` again whenever the HTML logs change.
 
