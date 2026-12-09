@@ -35,12 +35,11 @@ final class StoryPageRenderer
         private readonly StoryFlow $flow,
         private readonly string|null $alpsUrlTemplate = null,
         private readonly string|null $alpsEmbedUrlTemplate = null,
-        private readonly string|null $alpsImageUrlTemplate = null,
     ) {
     }
 
     /** @param StoryEntry $entry */
-    public function render(array $entry): string
+    public function render(array $entry, AlpsDiagrams $alps): string
     {
         $lines = [
             '---',
@@ -58,7 +57,7 @@ final class StoryPageRenderer
         }
 
         $this->appendNotes($lines, $entry['notes']);
-        $this->appendDiagram($lines, $entry['flows']);
+        $this->appendDiagram($lines, $entry['flows'], $alps);
         $this->appendFlow($lines, $entry);
         self::appendStoryUri($lines, $entry['uri']);
 
@@ -118,17 +117,22 @@ final class StoryPageRenderer
      * @param list<string> $lines
      * @param list<string> $flows
      */
-    private function appendDiagram(array &$lines, array $flows): void
+    private function appendDiagram(array &$lines, array $flows, AlpsDiagrams $alps): void
     {
         if ($flows === []) {
             return;
         }
 
-        $lines[] = sprintf('**%s**', $this->flowLabel());
+        $images = $this->diagramImages($flows, $alps);
+        $lines[] = $this->hasAlpsUrl() || $images !== [] ? '**Diagram**' : '**Tag**';
         $lines[] = '';
         $lines[] = $this->renderFlows($flows);
         $lines[] = '';
-        $this->appendDiagramImages($lines, $flows);
+        foreach ($images as $image) {
+            $lines[] = $image;
+            $lines[] = '';
+        }
+
         $this->appendEmbeddedDiagram($lines, $flows);
     }
 
@@ -148,38 +152,41 @@ final class StoryPageRenderer
         $lines[] = '';
     }
 
-    private function flowLabel(): string
-    {
-        return $this->hasAlpsUrl() || $this->hasAlpsImage() ? 'Diagram' : 'Tag';
-    }
-
     private function hasAlpsUrl(): bool
     {
         return $this->alpsUrlTemplate !== null && $this->alpsUrlTemplate !== '';
     }
 
-    private function hasAlpsImage(): bool
+    private function hasEmbed(): bool
     {
-        return $this->alpsImageUrlTemplate !== null && $this->alpsImageUrlTemplate !== '';
+        return $this->alpsEmbedUrlTemplate !== null && $this->alpsEmbedUrlTemplate !== '';
     }
 
     /**
-     * @param list<string> $lines
+     * The embedded diagram takes the place of the images.
+     *
      * @param list<string> $flows
+     *
+     * @return list<string>
      */
-    private function appendDiagramImages(array &$lines, array $flows): void
+    private function diagramImages(array $flows, AlpsDiagrams $alps): array
     {
-        if (! $this->hasAlpsImage()) {
-            return;
+        if ($this->hasEmbed()) {
+            return [];
         }
 
+        $images = [];
         foreach ($flows as $flow) {
-            $image = sprintf('![ALPS Diagram: %s](%s)', $flow, str_replace('{flow}', rawurlencode($flow), (string) $this->alpsImageUrlTemplate));
-            $lines[] = $this->hasAlpsUrl()
-                ? sprintf('[%s](%s)', $image, str_replace('{flow}', rawurlencode($flow), (string) $this->alpsUrlTemplate))
-                : $image;
-            $lines[] = '';
+            $svg = $alps->flowSvg($flow);
+            if ($svg === null) {
+                continue;
+            }
+
+            $link = $this->hasAlpsUrl() ? str_replace('{flow}', rawurlencode($flow), (string) $this->alpsUrlTemplate) : $svg;
+            $images[] = sprintf('[![ALPS Diagram: %s](%s)](%s)', $flow, $svg, $link);
         }
+
+        return $images;
     }
 
     /**

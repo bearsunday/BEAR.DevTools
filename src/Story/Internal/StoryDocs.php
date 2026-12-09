@@ -41,6 +41,7 @@ final class StoryDocs
     private readonly string $goldenDir;
     private readonly string $httpLogDir;
     private readonly string $htmlLogDir;
+    private readonly string $alpsDir;
     private readonly StoryIndexRenderer $indexRenderer;
     private readonly StoryPageRenderer $pageRenderer;
 
@@ -48,17 +49,18 @@ final class StoryDocs
         string $goldenDir,
         string $httpLogDir,
         string $htmlLogDir,
+        string $alpsDir,
         SourceUrl $sourceUrl,
         string|null $alpsUrlTemplate = null,
         string|null $alpsEmbedUrlTemplate = null,
-        string|null $alpsImageUrlTemplate = null,
     ) {
         $this->goldenDir = rtrim($goldenDir, '/\\');
         $this->httpLogDir = rtrim($httpLogDir, '/\\');
         $this->htmlLogDir = rtrim($htmlLogDir, '/\\');
+        $this->alpsDir = rtrim($alpsDir, '/\\');
         $flow = new StoryFlow($sourceUrl, new PageIdentity());
         $this->indexRenderer = new StoryIndexRenderer($flow, $alpsUrlTemplate);
-        $this->pageRenderer = new StoryPageRenderer($flow, $alpsUrlTemplate, $alpsEmbedUrlTemplate, $alpsImageUrlTemplate);
+        $this->pageRenderer = new StoryPageRenderer($flow, $alpsUrlTemplate, $alpsEmbedUrlTemplate);
     }
 
     /**
@@ -76,11 +78,12 @@ final class StoryDocs
             throw new StoryException(sprintf('Failed to create Story Docs directory %s.', $target));
         }
 
+        $alps = new AlpsDiagrams($this->alpsDir, $target);
         $generated = ['index.md'];
-        $this->writeFile($target . '/index.md', $this->indexRenderer->render($entries));
+        $this->writeFile($target . '/index.md', $this->indexRenderer->render($entries, $alps));
         foreach ($entries as $entry) {
             $file = $entry['slug'] . '.md';
-            $this->writeFile($target . '/' . $file, $this->pageRenderer->render($entry));
+            $this->writeFile($target . '/' . $file, $this->pageRenderer->render($entry, $alps));
             $generated[] = $file;
         }
 

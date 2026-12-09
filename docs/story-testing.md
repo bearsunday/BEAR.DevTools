@@ -179,7 +179,7 @@ Credential headers (`Authorization`, `Cookie`, `X-Auth-Token`, etc.) are masked 
 
 ## Story Docs (`vendor/bin/story-docs`)
 
-Generate self-contained Markdown Story Docs (`docs/stories/index.md` + `docs/stories/<slug>.md`) that combine each story's metadata (`description`, `flow`, `notes`), optional ALPS diagram link and inline embed, approved Semantic Log snapshot (`stree`), and full HTTP logs (API and HTML). See the [live sample Story Docs](stories/index.md) generated from `template/tests/Story/`.
+Generate self-contained Markdown Story Docs (`docs/stories/index.md` + `docs/stories/<slug>.md`) that combine each story's metadata (`description`, `flow`, `notes`), optional ALPS diagram links, images and inline embed, approved Semantic Log snapshot (`stree`), and full HTTP logs (API and HTML). See the [live sample Story Docs](stories/index.md) generated from `template/tests/Story/`.
 
 ```bash
 vendor/bin/phpunit tests/Story/
@@ -219,9 +219,9 @@ When a `Stories` class also defines non-story DataProviders (such as error or up
 | `--golden=<dir>` | `<projectRoot>/tests/Story/golden` | Approved Semantic Log (`.stree.txt`) directory |
 | `--http-log=<dir>` | `<projectRoot>/tests/Http/log/http` | Per-story API HTTP `.log` directory |
 | `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML HTTP `.log` directory |
+| `--alps=<dir>` | `<projectRoot>/docs` | Directory of `alps.svg`, `alps.html` and `alps.<flow>.svg`, shown as images (see below) |
 | `--alps-url=<template>` | *(none)* | ALPS diagram URL template with required `{flow}` placeholder |
-| `--alps-embed` | *(off)* | Embed a filtered ALPS diagram `<iframe>` (`embed=1`) on each story page (requires `--alps-url`) |
-| `--alps-image=<template>` | *(none)* | Show each flow's ALPS diagram image (`{flow}`) on its story page, linked to `--alps-url` when given; cannot be combined with `--alps-embed` |
+| `--alps-embed` | *(off)* | Embed a filtered ALPS diagram `<iframe>` (`embed=1`) on each story page in place of the images (requires `--alps-url`) |
 | `--source-url=<template>` | *(none)* | Link each page under **Flow** on a story page to its resource method, with `{path}` or `{file}` and optional `{line}` |
 
 `--source-url` links each page to the method of its request, or of the last one when the story requests the page several times in a row, e.g. `onPost` when the story posts a form there. `{path}` is the file that declares the method, relative to the project root, `{file}` is its absolute path, and `{line}` is the line of the method. When the class has no such method, or gets it from `vendor/` or from outside the project, they point to the class instead:
@@ -247,13 +247,18 @@ addEventListener('message', (e) => {
 </script>
 ```
 
-github.com shows the `<iframe>` of `--alps-embed` as text. To show the diagrams there as well, generate one SVG per flow with `asd` 2.4 or later, publish them with your docs, and pass their URL to `--alps-image`. Each image links to its `--alps-url` page:
+`story-docs` shows the diagrams it finds in `docs/` (or in `--alps=<dir>`) as images, which github.com shows too, while it shows the `<iframe>` of `--alps-embed` as text:
+
+- `alps.svg` at the top of `index.md`, linked to `alps.html` when it is there
+- `alps.<flow>.svg` on the story pages of that flow, linked to its `--alps-url` page when given, unless `--alps-embed` embeds the diagram instead
+
+`asd` writes `alps.html` and `alps.svg` next to `alps.json`. The diagram of a flow needs `asd` 2.4 or later and its own name:
 
 ```bash
-asd --tag flow-checkout --label title -f svg -o docs/diagrams/flow-checkout.svg alps.json
-vendor/bin/story-docs \
-  --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title' \
-  --alps-image='https://example.github.io/app/diagrams/{flow}.svg'
+asd docs/alps.json
+asd -f svg docs/alps.json
+asd -f svg --tag flow-checkout -o docs/alps.flow-checkout.svg docs/alps.json
+vendor/bin/story-docs --alps-url='https://example.github.io/app/alps.html?tag={flow}&tagOnly=1'
 ```
 
 `index.md` is plain GFM, so column widths come from your layout. To fit the index of a `--alps-url` run to the screen with a wider Story column and to shade the flow rows, add:
