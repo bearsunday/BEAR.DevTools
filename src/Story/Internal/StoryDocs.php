@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story\Internal;
 
+use BEAR\Dev\Http\CreateResponse;
+use BEAR\Dev\Http\HrefExtractor;
 use BEAR\Dev\Story\Exception\StoryException;
 use BEAR\Dev\Types;
 
@@ -44,6 +46,8 @@ final class StoryDocs
     private readonly string $alpsDir;
     private readonly StoryIndexRenderer $indexRenderer;
     private readonly StoryPageRenderer $pageRenderer;
+    private readonly ScreenLog|null $screenLog;
+    private bool $screensShown = false;
 
     public function __construct(
         string $goldenDir,
@@ -53,6 +57,7 @@ final class StoryDocs
         SourceUrl $sourceUrl,
         string|null $alpsUrlTemplate = null,
         string|null $alpsEmbedUrlTemplate = null,
+        string|null $screenLogDir = null,
     ) {
         $this->goldenDir = rtrim($goldenDir, '/\\');
         $this->httpLogDir = rtrim($httpLogDir, '/\\');
@@ -61,6 +66,11 @@ final class StoryDocs
         $flow = new StoryFlow($sourceUrl, new PageIdentity());
         $this->indexRenderer = new StoryIndexRenderer($flow, $alpsUrlTemplate);
         $this->pageRenderer = new StoryPageRenderer($flow, $alpsUrlTemplate, $alpsEmbedUrlTemplate);
+        $this->screenLog = $screenLogDir === null ? null : new ScreenLog(
+            rtrim($screenLogDir, '/\\'),
+            new HtmlLogScreens(new CreateResponse(), new HrefExtractor()),
+            new AlpsProfile($this->alpsDir . '/alps.json'),
+        );
     }
 
     /**
@@ -83,11 +93,24 @@ final class StoryDocs
         $this->writeFile($target . '/index.md', $this->indexRenderer->render($entries, $alps));
         foreach ($entries as $entry) {
             $file = $entry['slug'] . '.md';
-            $this->writeFile($target . '/' . $file, $this->pageRenderer->render($entry, $alps));
+            $screens = $this->screenLog?->figures($entry, $target) ?? [];
+            $this->screensShown = $this->screensShown || $screens !== [];
+            $this->writeFile($target . '/' . $file, $this->pageRenderer->render($entry, $alps, $screens));
             $generated[] = $file;
         }
 
         return $generated;
+    }
+
+    /** @return list<string> what generate() could not show in the screen logs, and why */
+    public function notices(): array
+    {
+        $notices = $this->screenLog?->notices() ?? [];
+        if ($this->screensShown && ! is_file($this->alpsDir . '/alps.json')) {
+            $notices[] = sprintf('no alps.json in %s, so the screens are captioned with their paths; set --alps=<dir>.', $this->alpsDir);
+        }
+
+        return $notices;
     }
 
     /**

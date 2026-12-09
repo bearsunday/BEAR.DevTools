@@ -7,6 +7,7 @@ namespace BEAR\Dev\Story\Internal;
 use BEAR\Dev\Types;
 
 use function array_map;
+use function count;
 use function htmlspecialchars;
 use function implode;
 use function max;
@@ -24,12 +25,16 @@ use const ENT_QUOTES;
 /**
  * @psalm-import-type StoryEntry from StoryDocs
  * @psalm-import-type StoryNotes from Types
+ * @psalm-import-type ScreenFigure from Types
  * @internal
  */
 final class StoryPageRenderer
 {
     private const DETAILS_OPEN = '<details open markdown="1">';
     private const DETAILS_CLOSED = '<details markdown="1">';
+    private const SCREEN_IMAGE_STYLE = 'display:block;width:100%;height:auto;border:1px solid #d9e2ec;border-radius:6px';
+    private const SCREEN_CAPTION_STYLE = 'margin:10px 0 0;font-size:15px;color:#52616b';
+    private const TRANSITION_STYLE = 'margin:22px 0;font-size:14px;color:#52616b';
 
     public function __construct(
         private readonly StoryFlow $flow,
@@ -38,8 +43,11 @@ final class StoryPageRenderer
     ) {
     }
 
-    /** @param StoryEntry $entry */
-    public function render(array $entry, AlpsDiagrams $alps): string
+    /**
+     * @param StoryEntry         $entry
+     * @param list<ScreenFigure> $screens
+     */
+    public function render(array $entry, AlpsDiagrams $alps, array $screens): string
     {
         $lines = [
             '---',
@@ -74,7 +82,81 @@ final class StoryPageRenderer
             self::appendDetails($lines, self::DETAILS_CLOSED, sprintf('HTTP Log (HTML, %s)', self::logScale($entry['htmlLog'])), $entry['htmlLog']);
         }
 
+        $this->appendScreenLog($lines, $screens);
+
         return rtrim(implode("\n", $lines)) . "\n";
+    }
+
+    /**
+     * GitHub drops figure, figcaption and style from Markdown, so the captions are centered with the align of a p
+     *
+     * @param list<string>       $lines
+     * @param list<ScreenFigure> $screens
+     */
+    private function appendScreenLog(array &$lines, array $screens): void
+    {
+        if ($screens === []) {
+            return;
+        }
+
+        $lines[] = sprintf('<details open><summary>Screen Log (%s)</summary>', self::plural(count($screens), 'screen', 'screens'));
+        $lines[] = '<div style="margin-top:16px">';
+        foreach ($screens as $i => $screen) {
+            if ($i > 0) {
+                $lines[] = $this->transition($screen);
+            }
+
+            $src = $this->html($screen['src']);
+            $alt = $screen['title'] === null ? $screen['label'] : $screen['label'] . ': ' . $screen['title'];
+            $lines[] = '<figure style="margin:0">';
+            $lines[] = sprintf(
+                '<a href="%s"><img src="%s" alt="%s" width="%d" height="%d" loading="lazy" style="%s"></a>',
+                $src,
+                $src,
+                $this->html($alt),
+                $screen['width'],
+                $screen['height'],
+                self::SCREEN_IMAGE_STYLE,
+            );
+            $lines[] = sprintf('<figcaption><p align="center" style="%s">%s</p></figcaption>', self::SCREEN_CAPTION_STYLE, $this->caption($screen));
+            $lines[] = '</figure>';
+        }
+
+        $lines[] = '</div>';
+        $lines[] = '</details>';
+        $lines[] = '';
+    }
+
+    /** @param ScreenFigure $screen */
+    private function caption(array $screen): string
+    {
+        $caption = '<code>' . $this->html($screen['label']) . '</code>';
+        if ($screen['title'] !== null) {
+            $caption .= ': ' . $this->html($screen['title']);
+        }
+
+        return $screen['code'] === 200 ? $caption : sprintf('%s <code>%d</code>', $caption, $screen['code']);
+    }
+
+    /**
+     * The rel that led to the screen, shown between it and the one before
+     *
+     * @param ScreenFigure $screen
+     */
+    private function transition(array $screen): string
+    {
+        if ($screen['rel'] === null) {
+            return sprintf('<p align="center" style="%s">↓</p>', self::TRANSITION_STYLE);
+        }
+
+        $title = $screen['relTitle'] === null ? '' : $this->html($screen['relTitle']) . ' ';
+
+        return sprintf('<p align="center" style="%s">↓ %s<code>%s</code></p>', self::TRANSITION_STYLE, $title, $this->html($screen['rel']));
+    }
+
+    private function html(string $text): string
+    {
+        return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
     }
 
     /**

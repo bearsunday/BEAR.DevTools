@@ -1,0 +1,173 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Takes a screenshot of each screen in the per-story HTML logs, for story-docs to show at the bottom of each story page.
+ *
+ * @see https://bearsunday.github.io/BEAR.DevTools/story-testing
+ */
+
+declare(strict_types=1);
+
+use BEAR\Dev\Http\CreateResponse;
+use BEAR\Dev\Http\HrefExtractor;
+use BEAR\Dev\Http\LocalServerHost;
+use BEAR\Dev\Story\Internal\HeadlessChrome;
+use BEAR\Dev\Story\Internal\HtmlLogScreens;
+use Koriym\PhpServer\PhpServer;
+
+$autoload = $GLOBALS['_composer_autoload_path']
+    ?? (static function (): string {
+        foreach ([__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'] as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return __DIR__ . '/../vendor/autoload.php';
+    })();
+
+if (! is_string($autoload) || ! is_readable($autoload)) {
+    fwrite(STDERR, "story-screens: Composer autoloader not found. Run 'composer install' first.\n");
+    exit(1);
+}
+
+require_once $autoload;
+
+$projectRoot = dirname((string) realpath($autoload), 2);
+$htmlLogDir = $projectRoot . '/tests/Http/log/html';
+$screenLogDir = $projectRoot . '/tests/Http/log/screen';
+$publicDir = $projectRoot . '/public';
+
+foreach (array_slice($argv, 1) as $arg) {
+    if ($arg === '-h' || $arg === '--help') {
+        echo <<<'HELP'
+Usage: story-screens [options]
+
+Take a screenshot of each screen in the per-story HTML logs with headless Chrome,
+for story-docs to show at the bottom of each story page. Chrome is taken from
+CHROME_PATH, else from where it is usually installed; without Chrome nothing is taken.
+
+Options:
+  --html-log=<dir>    Per-story HTML HTTP log directory (default: <projectRoot>/tests/Http/log/html)
+  --screen-log=<dir>  Where to write <slug>/<nn>.png (default: <projectRoot>/tests/Http/log/screen)
+  --public=<dir>      Directory served for the CSS, images and scripts of the pages (default: <projectRoot>/public)
+  -h, --help          Show this help message
+
+Docs: https://bearsunday.github.io/BEAR.DevTools/story-testing
+
+HELP;
+        exit(0);
+    }
+
+    if (str_starts_with($arg, '--html-log=')) {
+        $htmlLogDir = substr($arg, 11);
+        continue;
+    }
+
+    if (str_starts_with($arg, '--screen-log=')) {
+        $screenLogDir = substr($arg, 13);
+        continue;
+    }
+
+    if (str_starts_with($arg, '--public=')) {
+        $publicDir = substr($arg, 9);
+        continue;
+    }
+
+    fwrite(STDERR, 'Unknown option: ' . $arg . "\n");
+    exit(1);
+}
+
+foreach (['--html-log' => $htmlLogDir, '--public' => $publicDir] as $option => $dir) {
+    if (! is_dir($dir)) {
+        fwrite(STDERR, sprintf("story-screens: %s directory not found: %s\n", $option, $dir));
+        exit(1);
+    }
+}
+
+$workDir = sys_get_temp_dir() . '/story-screens-' . bin2hex(random_bytes(6));
+$chrome = HeadlessChrome::find($workDir);
+if ($chrome === null) {
+    fwrite(STDERR, "story-screens: Chrome not found, so no screenshots were taken. Set CHROME_PATH to take them.\n");
+    exit(0);
+}
+
+if (! mkdir($workDir, 0700, true) || ! copy(dirname(__DIR__) . '/src/Story/Internal/screen-router.php', $workDir . '/router.php')) {
+    fwrite(STDERR, sprintf("story-screens: could not prepare %s\n", $workDir));
+    exit(1);
+}
+
+// With a router the built-in server takes its document root from the working directory.
+$host = LocalServerHost::for('story-screens')->host;
+$cwd = (string) getcwd();
+chdir($publicDir);
+$server = new PhpServer($host, $workDir . '/router.php');
+$server->start();
+chdir($cwd);
+$htmlLogScreens = new HtmlLogScreens(new CreateResponse(), new HrefExtractor());
+$stories = 0;
+$taken = 0;
+$failed = [];
+try {
+    foreach (glob(rtrim($htmlLogDir, '/\\') . '/*.log') ?: [] as $log) {
+        $dir = rtrim($screenLogDir, '/\\') . '/' . basename($log, '.log');
+        foreach (glob($dir . '/*.png') ?: [] as $png) {
+            unlink($png);
+        }
+
+        $screens = $htmlLogScreens->screens((string) file_get_contents($log));
+        if ($screens === []) {
+            continue;
+        }
+
+        if (! is_dir($dir) && ! mkdir($dir, 0777, true) && ! is_dir($dir)) {
+            $failed[] = $dir;
+            continue;
+        }
+
+        $stories++;
+        foreach ($screens as $screen) {
+            file_put_contents($workDir . '/page.html', $screen['html']);
+            file_put_contents($workDir . '/page.path', $screen['path']);
+            $png = (string) realpath($dir) . DIRECTORY_SEPARATOR . $screen['file'];
+            if ($chrome->screenshot('http://' . $host . $screen['path'], $png)) {
+                $taken++;
+                continue;
+            }
+
+            $failed[] = $png;
+        }
+    }
+} finally {
+    $server->stop();
+    if (is_dir($workDir)) {
+        $entries = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($workDir, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($entries as $entry) {
+            if (! $entry instanceof SplFileInfo) {
+                continue;
+            }
+
+            $entry->isDir() && ! $entry->isLink() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+        }
+
+        rmdir($workDir);
+    }
+}
+
+foreach ($failed as $path) {
+    fwrite(STDERR, sprintf("story-screens: could not write %s\n", $path));
+}
+
+echo sprintf(
+    "Took %d %s of %d %s in %s\n",
+    $taken,
+    $taken === 1 ? 'screenshot' : 'screenshots',
+    $stories,
+    $stories === 1 ? 'story' : 'stories',
+    rtrim($screenLogDir, '/\\'),
+);
+exit($failed === [] ? 0 : 1);
