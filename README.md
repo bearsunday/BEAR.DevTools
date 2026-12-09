@@ -37,7 +37,7 @@ namespace MyVendor\MyProject\Story;
 
 final class Stories
 {
-    /** @return array<string, array{uri: string, code: int, path: string, body: array<string, mixed>, description?: string, flow?: string|list<string>}> */
+    /** @return array<string, array{uri: string, code: int, path: string, body: array<string, mixed>, description?: string, flow?: string|list<string>, notes?: array<string, string>}> */
     public static function followable(): array
     {
         return [
@@ -48,6 +48,7 @@ final class Stories
                 'body' => ['itemCount' => 1],
                 'description' => 'Searches for a product, opens its detail page, and adds it to the cart.',
                 'flow' => 'flow-customer-purchase',
+                'notes' => ['role' => 'Guest'],
             ],
         ];
     }
@@ -58,7 +59,7 @@ Run the same `Stories.php` across all three layers using the ready-to-copy templ
 
 #### Approval Snapshots & Story Docs
 
-When a golden snapshot is missing or differs, `assertStory()` writes the received `stree` output under `var/tmp/story-received/` and fails without mutating tracked files under `tests/Story/golden/`. Use the bundled CLIs to promote reviewed snapshots and generate Markdown Story Docs (`docs/stories/index.md` + `<slug>.md`):
+When a golden snapshot is missing or differs, `assertStory()` writes the received `stree` output under `var/tmp/story-received/` and fails without mutating tracked files under `tests/Story/golden/`. Use the bundled CLIs to promote reviewed snapshots, take screenshots of the HTML pages, and generate Markdown Story Docs (`docs/stories/index.md` + `<slug>.md`). Story Docs show the ALPS diagrams in `docs/` as images (`alps.svg` on the index, and `alps.<flow>.svg` on each story page unless `--alps-embed` embeds the diagram instead), and the screenshots at the bottom of each story page:
 
 ```bash
 vendor/bin/story-accept           # promote all received snapshots
