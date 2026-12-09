@@ -179,12 +179,12 @@ Credential headers (`Authorization`, `Cookie`, `X-Auth-Token`, etc.) are masked 
 
 ## Story Docs (`vendor/bin/story-docs`)
 
-Generate self-contained Markdown Story Docs (`docs/stories/index.md` + `docs/stories/<slug>.md`) that combine each story's metadata (`description`, `flow`), optional ALPS diagram link and inline embed, approved Semantic Log snapshot (`stree`), and full HTTP logs (API and HTML). See the [live sample Story Docs](stories/index.md) generated from `template/tests/Story/`.
+Generate self-contained Markdown Story Docs (`docs/stories/index.md` + `docs/stories/<slug>.md`) that combine each story's metadata (`description`, `flow`, `notes`), optional ALPS diagram links, images and inline embed, approved Semantic Log snapshot (`stree`), and full HTTP logs (API and HTML). See the [live sample Story Docs](stories/index.md) generated from `template/tests/Story/`.
 
 ```bash
 vendor/bin/phpunit tests/Story/
 vendor/bin/story-docs \
-  --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title' \
+  --alps-url='https://example.github.io/app/alps.html?tag={flow}&tagOnly=1&label=title' \
   --alps-embed
 ```
 
@@ -200,21 +200,28 @@ In `Stories.php`, specify only the ALPS flow tag ID (`'flow' => 'flow-checkout'`
     'body' => ['status' => 'ordered'],
     'description' => 'Completes checkout from the cart.',
     'flow' => 'flow-checkout',
+    'notes' => [
+        'role' => 'Member',
+        'help' => '[Checkout help](https://example.com/help/checkout)',
+    ],
 ],
 ```
+
+`'notes'` holds anything else a reader of the story page should know, such as the role the story runs as or a help page. It maps names to one-line Markdown strings, and `story-docs` lists them under **Notes** below the description. The test does not check them. When `testStory()` declares the metadata parameters explicitly instead of `...$meta`, also declare `array $notes = []` after `$flow`; otherwise a row with `notes` fails with "Unknown named parameter $notes". On PHPUnit 10.5, also set `description` and `flow` before `notes`.
 
 When a `Stories` class also defines non-story DataProviders (such as error or upload fixtures), select the story provider method(s) explicitly with `--method=followable` (or comma-separated `--method=followable,persisted`).
 
 | Option | Default | Description |
 |---|---|---|
 | `--out=<dir>` | `<projectRoot>/docs/stories` | Output directory for `index.md` and `<slug>.md` |
-| `--stories=<file>` | `<projectRoot>/tests/Story/Stories.php` (if present) | DataProvider file supplying titles, `description`, and `flow` |
+| `--stories=<file>` | `<projectRoot>/tests/Story/Stories.php` (if present) | DataProvider file supplying titles, `description`, `flow`, and `notes` |
 | `--method=<name[,name]>` | *(all public static zero-arg methods)* | Explicit provider method(s) to load from `--stories` |
 | `--golden=<dir>` | `<projectRoot>/tests/Story/golden` | Approved Semantic Log (`.stree.txt`) directory |
 | `--http-log=<dir>` | `<projectRoot>/tests/Http/log/http` | Per-story API HTTP `.log` directory |
 | `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML HTTP `.log` directory |
+| `--alps=<dir>` | `<projectRoot>/docs` | Directory of `alps.svg`, `alps.html` and `alps.<flow>.svg`, shown as images (see below) |
 | `--alps-url=<template>` | *(none)* | ALPS diagram URL template with required `{flow}` placeholder |
-| `--alps-embed` | *(off)* | Embed a filtered ALPS diagram `<iframe>` (`embed=1`) on each story page (requires `--alps-url`) |
+| `--alps-embed` | *(off)* | Embed a filtered ALPS diagram `<iframe>` (`embed=1`) on each story page in place of the images (requires `--alps-url`) |
 | `--source-url=<template>` | *(none)* | Link each page under **Flow** on a story page to its resource method, with `{path}` or `{file}` and optional `{line}` |
 
 `--source-url` links each page to the method of its request, or of the last one when the story requests the page several times in a row, e.g. `onPost` when the story posts a form there. `{path}` is the file that declares the method, relative to the project root, `{file}` is its absolute path, and `{line}` is the line of the method. When the class has no such method, or gets it from `vendor/` or from outside the project, they point to the class instead:
@@ -238,6 +245,20 @@ addEventListener('message', (e) => {
   }
 });
 </script>
+```
+
+`story-docs` shows the diagrams it finds in `docs/` (or in `--alps=<dir>`) as images, which github.com shows too, while it shows the `<iframe>` of `--alps-embed` as text:
+
+- `alps.svg` at the top of `index.md`, linked to `alps.html` when it is there
+- `alps.<flow>.svg` on the story pages of that flow, linked to its `--alps-url` page when given, unless `--alps-embed` embeds the diagram instead
+
+`asd` writes `alps.html` and `alps.svg` next to `alps.json`. The diagram of a flow needs `asd` 2.4 or later and its own name:
+
+```bash
+asd docs/alps.json
+asd -f svg docs/alps.json
+asd -f svg --tag flow-checkout -o docs/alps.flow-checkout.svg docs/alps.json
+vendor/bin/story-docs --alps-url='https://example.github.io/app/alps.html?tag={flow}&tagOnly=1'
 ```
 
 `index.md` is plain GFM, so column widths come from your layout. To fit the index of a `--alps-url` run to the screen with a wider Story column and to shade the flow rows, add:

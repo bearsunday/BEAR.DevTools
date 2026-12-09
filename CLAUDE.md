@@ -91,6 +91,7 @@ src/
 │   ├── StoryResource.php      # In-process ResourceInterface with a per-process Ray.Di tmp dir
 │   ├── Exception/             # InvalidStoryNameException, StoryException
 │   └── Internal/
+│       ├── AlpsDiagrams.php       # The asd diagrams in the --alps directory, as URLs from the story pages (internal)
 │       ├── DeclaredClasses.php    # Extracts declared class names from a PHP file via tokenizer (internal)
 │       ├── GoldenFiles.php        # Manages golden/received *.stree.txt files and log slugs (internal)
 │       ├── PageIdentity.php       # When two requests show one page of a Flow (internal)

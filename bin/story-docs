@@ -41,6 +41,7 @@ $httpLogDir = $projectRoot . '/tests/Http/log/http';
 $htmlLogDir = $projectRoot . '/tests/Http/log/html';
 $alpsUrl = null;
 $alpsEmbed = false;
+$alpsDir = $projectRoot . '/docs';
 $sourceUrl = null;
 /** @var list<string> $methods */
 $methods = [];
@@ -60,8 +61,11 @@ Options:
   --golden=<dir>           Approved Semantic Log (*.stree.txt) directory (default: <projectRoot>/tests/Story/golden)
   --http-log=<dir>         Per-story API HTTP log directory (default: <projectRoot>/tests/Http/log/http)
   --html-log=<dir>         Per-story HTML HTTP log directory (default: <projectRoot>/tests/Http/log/html)
+  --alps=<dir>             Directory of alps.svg, alps.html and alps.<flow>.svg to show as images
+                           (default: <projectRoot>/docs)
   --alps-url=<template>    ALPS diagram URL template with {flow} placeholder
-  --alps-embed             Embed filtered ALPS diagram iframe on each story page (requires --alps-url)
+  --alps-embed             Embed filtered ALPS diagram iframe on each story page in place of the images
+                           (requires --alps-url)
   --source-url=<template>  Link each Flow page to its resource method: {path} or {file}, and {line}
   -h, --help               Show this help message
 
@@ -118,6 +122,11 @@ HELP;
         continue;
     }
 
+    if (str_starts_with($arg, '--alps=')) {
+        $alpsDir = substr($arg, 7);
+        continue;
+    }
+
     if (str_starts_with($arg, '--source-url=')) {
         $sourceUrl = substr($arg, 13);
         continue;
@@ -153,7 +162,7 @@ if ($alpsEmbed && $alpsUrl !== null) {
 }
 
 $resolvedStories = $storiesExplicit || is_file($storiesFile) ? $storiesFile : null;
-$docs = new StoryDocs($goldenDir, $httpLogDir, $htmlLogDir, new SourceUrl($sourceUrl, $projectRoot, $vendorDir), $alpsUrl, $alpsEmbedUrl);
+$docs = new StoryDocs($goldenDir, $httpLogDir, $htmlLogDir, $alpsDir, new SourceUrl($sourceUrl, $projectRoot, $vendorDir), $alpsUrl, $alpsEmbedUrl);
 
 try {
     $generated = $docs->generate($outDir, $resolvedStories, $methods);

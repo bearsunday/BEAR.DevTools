@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\Dev\Story\Internal;
 
 use BEAR\Dev\Story\Exception\StoryException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -105,6 +106,73 @@ final class StoryLoaderTest extends TestCase
 
         $this->expectException(StoryException::class);
         $this->expectExceptionMessage('Unknown story metadata key "flwo"');
+
+        StoryLoader::load($file);
+    }
+
+    public function testLoadsNotes(): void
+    {
+        $class = 'NotesStories_' . bin2hex(random_bytes(4));
+        $file = $this->writeStoriesFile($class, <<<'PHP'
+            public static function followable(): array
+            {
+                return [
+                    'guest adds to cart' => [
+                        'uri' => 'page://self/cart#link=self:doAdd',
+                        'code' => 200,
+                        'path' => '/cart',
+                        'body' => [],
+                        'notes' => ['role' => 'Guest', 'help' => '[Cart help](https://example.test/help/cart)'],
+                    ],
+                    'no notes' => [
+                        'uri' => 'page://self/cart',
+                        'code' => 200,
+                        'path' => '/cart',
+                        'body' => [],
+                    ],
+                ];
+            }
+        PHP);
+
+        $stories = StoryLoader::load($file);
+
+        $this->assertSame(['role' => 'Guest', 'help' => '[Cart help](https://example.test/help/cart)'], $stories['guest-adds-to-cart']['notes']);
+        $this->assertSame([], $stories['no-notes']['notes']);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function invalidNotes(): array
+    {
+        return [
+            'a string' => ["'Guest'"],
+            'a list' => ["['Guest']"],
+            'a value that is not a string' => ["['retries' => 3]"],
+            'a value on two lines' => ['[\'help\' => "one\ntwo"]'],
+            'a value with a carriage return' => ['[\'help\' => "one\rtwo"]'],
+        ];
+    }
+
+    #[DataProvider('invalidNotes')]
+    public function testRejectsNotesThatAreNotOneLineStringsKeyedByName(string $notes): void
+    {
+        $class = 'BadNotesStories_' . bin2hex(random_bytes(4));
+        $file = $this->writeStoriesFile($class, <<<PHP
+            public static function followable(): array
+            {
+                return [
+                    'bad notes' => [
+                        'uri' => 'page://self/cart',
+                        'code' => 200,
+                        'path' => '/cart',
+                        'body' => [],
+                        'notes' => {$notes},
+                    ],
+                ];
+            }
+        PHP);
+
+        $this->expectException(StoryException::class);
+        $this->expectExceptionMessage('Story "bad notes" in BEAR\\Dev\\Story\\Fixture\\' . $class . '::followable must have notes as one-line string values keyed by name.');
 
         StoryLoader::load($file);
     }

@@ -25,7 +25,7 @@ final class StoryIndexRenderer
     }
 
     /** @param list<StoryEntry> $entries */
-    public function render(array $entries): string
+    public function render(array $entries, AlpsDiagrams $alps): string
     {
         $groups = $this->groupByFlow($entries);
         $flowCount = count($groups['flows']);
@@ -36,11 +36,12 @@ final class StoryIndexRenderer
             '',
             '# Story Docs',
             '',
-            $this->renderSummaryLine($entries, $flowCount),
-            '',
-            '| Story | Flow |',
-            '| --- | --- |',
         ];
+        $this->appendDiagram($lines, $alps);
+        $lines[] = $this->renderSummaryLine($entries, $flowCount);
+        $lines[] = '';
+        $lines[] = '| Story | Flow |';
+        $lines[] = '| --- | --- |';
 
         foreach ($groups['flows'] as $flow => $flowEntries) {
             $lines[] = $this->renderFlowHeaderRow((string) $flow);
@@ -56,6 +57,18 @@ final class StoryIndexRenderer
         }
 
         return implode("\n", $lines) . "\n";
+    }
+
+    /** @param list<string> $lines */
+    private function appendDiagram(array &$lines, AlpsDiagrams $alps): void
+    {
+        $svg = $alps->svg();
+        if ($svg === null) {
+            return;
+        }
+
+        $lines[] = sprintf('[![ALPS Diagram](%s)](%s)', $svg, $alps->html() ?? $svg);
+        $lines[] = '';
     }
 
     /**

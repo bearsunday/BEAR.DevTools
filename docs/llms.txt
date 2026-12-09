@@ -121,7 +121,9 @@ cat tests/Http/log/http/<slug>.log
 vendor/bin/story-accept [filter]
 
 # Generate Markdown Story Docs (docs/stories/index.md + <slug>.md)
-vendor/bin/story-docs [--alps-url='https://.../alps.json.html?tag={flow}&tagOnly=1' --alps-embed]
+vendor/bin/story-docs [--alps-url='https://.../alps.html?tag={flow}&tagOnly=1' --alps-embed]
+# Shows docs/alps.svg on the index and docs/alps.<flow>.svg on each story page (--alps=<dir> for another directory)
+vendor/bin/story-docs --alps-url='https://.../alps.html?tag={flow}&tagOnly=1'
 ```
 
 ## Architecture

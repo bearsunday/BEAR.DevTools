@@ -177,6 +177,177 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringNotContainsString('<iframe', $orphan);
     }
 
+    public function testShowsTheAlpsDiagramsOfTheAlpsDirectoryAsImages(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $alpsDir = $this->tempDir . '/docs';
+        $outDir = $alpsDir . '/stories';
+        mkdir($goldenDir, 0777, true);
+        mkdir($alpsDir, 0777, true);
+        foreach (['alps.svg', 'alps.html', 'alps.flow-create.svg'] as $file) {
+            file_put_contents($alpsDir . '/' . $file, '');
+        }
+
+        $class = 'ImageStories_' . bin2hex(random_bytes(4));
+        $storiesFile = $this->tempDir . '/' . $class . '.php';
+        file_put_contents($storiesFile, <<<PHP
+        <?php
+
+        declare(strict_types=1);
+
+        namespace BEAR\\Dev\\Story\\Fixture;
+
+        final class {$class}
+        {
+            public static function stories(): array
+            {
+                return [
+                    'two flows' => [
+                        'uri' => 'page://self/form#link=self:doCreate',
+                        'code' => 200,
+                        'path' => '/form',
+                        'body' => [],
+                        'description' => 'Creates an item.',
+                        'flow' => ['flow-create', 'flow-view'],
+                    ],
+                    'untagged' => [
+                        'uri' => 'page://self/form',
+                        'code' => 200,
+                        'path' => '/form',
+                        'body' => [],
+                    ],
+                ];
+            }
+        }
+        PHP);
+        file_put_contents($goldenDir . '/two-flows.stree.txt', "link_request get 'page://self/form'\n├── resource_request get 'page://self/form'\n");
+        file_put_contents($goldenDir . '/untagged.stree.txt', "link_request get 'page://self/form'\n├── resource_request get 'page://self/form'\n");
+
+        $args = ['--out=' . $outDir, '--stories=' . $storiesFile, '--golden=' . $goldenDir, '--alps=' . $alpsDir];
+
+        $linked = $this->runCli([...$args, '--alps-url=https://example.test/alps.html?tag={flow}&tagOnly=1']);
+
+        $this->assertSame(0, $linked['exit'], $linked['output']);
+        $this->assertStringContainsString(
+            "# Story Docs\n\n[![ALPS Diagram](../alps.svg)](../alps.html)\n\nStory (2)",
+            (string) file_get_contents($outDir . '/index.md'),
+        );
+        $page = (string) file_get_contents($outDir . '/two-flows.md');
+        $this->assertStringContainsString(
+            "**Diagram**\n\n[`flow-create`](https://example.test/alps.html?tag=flow-create&tagOnly=1), [`flow-view`](https://example.test/alps.html?tag=flow-view&tagOnly=1)\n\n"
+            . "[![ALPS Diagram: flow-create](../alps.flow-create.svg)](https://example.test/alps.html?tag=flow-create&tagOnly=1)\n\n"
+            . "**Flow**\n",
+            $page,
+        );
+        $this->assertStringNotContainsString('<iframe', $page);
+        $this->assertStringNotContainsString('![', (string) file_get_contents($outDir . '/untagged.md'));
+
+        unlink($alpsDir . '/alps.html');
+        $plain = $this->runCli($args);
+
+        $this->assertSame(0, $plain['exit'], $plain['output']);
+        $this->assertStringContainsString('[![ALPS Diagram](../alps.svg)](../alps.svg)', (string) file_get_contents($outDir . '/index.md'));
+        $this->assertStringContainsString(
+            "**Diagram**\n\n`flow-create`, `flow-view`\n\n"
+            . "[![ALPS Diagram: flow-create](../alps.flow-create.svg)](../alps.flow-create.svg)\n\n**Flow**\n",
+            (string) file_get_contents($outDir . '/two-flows.md'),
+        );
+
+        $embedded = $this->runCli([...$args, '--alps-url=https://example.test/alps.html?tag={flow}', '--alps-embed']);
+
+        $this->assertSame(0, $embedded['exit'], $embedded['output']);
+        $page = (string) file_get_contents($outDir . '/two-flows.md');
+        $this->assertStringContainsString('<iframe', $page);
+        $this->assertStringNotContainsString('![ALPS Diagram: ', $page);
+        $this->assertStringContainsString(
+            '[![ALPS Diagram](../alps.svg)](../alps.svg)',
+            (string) file_get_contents($outDir . '/index.md'),
+        );
+    }
+
+    public function testFindsTheAlpsDiagramsInAnyDirectory(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $outDir = $this->tempDir . '/out';
+        $publicDir = $this->tempDir . '/public docs';
+        mkdir($goldenDir, 0777, true);
+        mkdir($outDir, 0777, true);
+        mkdir($publicDir, 0777, true);
+        file_put_contents($outDir . '/alps.svg', '');
+        file_put_contents($publicDir . '/alps.svg', '');
+        file_put_contents($goldenDir . '/plain.stree.txt', "link_request get 'page://self/'\n");
+        $args = ['--out=' . $outDir, '--golden=' . $goldenDir];
+
+        $same = $this->runCli([...$args, '--alps=' . $outDir]);
+
+        $this->assertSame(0, $same['exit'], $same['output']);
+        $this->assertStringContainsString('[![ALPS Diagram](alps.svg)](alps.svg)', (string) file_get_contents($outDir . '/index.md'));
+
+        $sibling = $this->runCli([...$args, '--alps=' . $publicDir . '/']);
+
+        $this->assertSame(0, $sibling['exit'], $sibling['output']);
+        $this->assertStringContainsString('[![ALPS Diagram](../public%20docs/alps.svg)](../public%20docs/alps.svg)', (string) file_get_contents($outDir . '/index.md'));
+
+        $missing = $this->runCli([...$args, '--alps=' . $this->tempDir . '/none']);
+
+        $this->assertSame(0, $missing['exit'], $missing['output']);
+        $this->assertStringContainsString("# Story Docs\n\nStory (1)", (string) file_get_contents($outDir . '/index.md'));
+    }
+
+    public function testListsNotesUnderTheDescription(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $outDir = $this->tempDir . '/out';
+        mkdir($goldenDir, 0777, true);
+
+        $class = 'NotesStories_' . bin2hex(random_bytes(4));
+        $storiesFile = $this->tempDir . '/' . $class . '.php';
+        file_put_contents($storiesFile, <<<PHP
+        <?php
+
+        declare(strict_types=1);
+
+        namespace BEAR\\Dev\\Story\\Fixture;
+
+        final class {$class}
+        {
+            public static function stories(): array
+            {
+                return [
+                    'with notes' => [
+                        'uri' => 'page://self/cart#link=self:doAdd',
+                        'code' => 200,
+                        'path' => '/cart',
+                        'body' => [],
+                        'description' => 'Adds an item.',
+                        'flow' => 'flow-cart',
+                        'notes' => ['role' => 'Guest', 'help' => '[Cart help](https://example.test/help/cart)'],
+                    ],
+                    'without notes' => [
+                        'uri' => 'page://self/cart',
+                        'code' => 200,
+                        'path' => '/cart',
+                        'body' => [],
+                        'description' => 'Views the cart.',
+                    ],
+                ];
+            }
+        }
+        PHP);
+        file_put_contents($goldenDir . '/with-notes.stree.txt', "link_request get 'page://self/cart'\n");
+        file_put_contents($goldenDir . '/without-notes.stree.txt', "link_request get 'page://self/cart'\n");
+
+        $result = $this->runCli(['--out=' . $outDir, '--stories=' . $storiesFile, '--golden=' . $goldenDir]);
+
+        $this->assertSame(0, $result['exit'], $result['output']);
+        $this->assertStringContainsString(
+            "Adds an item.\n\n**Notes**\n\n- **role**: Guest\n- **help**: [Cart help](https://example.test/help/cart)\n\n**Tag**\n",
+            (string) file_get_contents($outDir . '/with-notes.md'),
+        );
+        $this->assertStringNotContainsString('**Notes**', (string) file_get_contents($outDir . '/without-notes.md'));
+        $this->assertStringNotContainsString('Guest', (string) file_get_contents($outDir . '/index.md'));
+    }
+
     public function testGeneratesFlatIndexWithoutEmptyColumnsWhenNoFlowsExist(): void
     {
         $goldenDir = $this->tempDir . '/golden';
