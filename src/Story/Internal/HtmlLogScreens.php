@@ -42,8 +42,10 @@ final class HtmlLogScreens
 {
     private const REQUEST_SEPARATOR = "/\n\n(?=curl -s -i )/";
     private const STATUS_LINE = '/^HTTP\/\S+ \d{3}/m';
-    private const QUOTED_URL = "/'(https?:\/\/[^']*)'/";
-    private const QUOTED_METHOD = "/ -X '([A-Z]+)' /";
+
+    /** escapeshellarg() quotes with ' on POSIX and with " on Windows */
+    private const QUOTED_URL = '/[\'"](https?:\/\/[^\'"]*)[\'"]/';
+    private const QUOTED_METHOD = '/ -X [\'"]([A-Z]+)[\'"] /';
     private const HREF_TEMPLATE_OR_QUERY = '/[?#{].*/s';
     private const HTML = 'text/html';
 

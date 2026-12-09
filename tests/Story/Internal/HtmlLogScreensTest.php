@@ -37,11 +37,16 @@ final class HtmlLogScreensTest extends TestCase
         $this->assertStringContainsString('<h1>Done</h1>', $screens[2]['html']);
     }
 
-    public function testWindowsLineEndingsAreRead(): void
+    public function testALogWrittenOnWindowsIsRead(): void
     {
-        $screens = $this->htmlLogScreens->screens(str_replace("\n", "\r\n", $this->log()));
+        $log = str_replace(["\n", "'"], ["\r\n", '"'], $this->log());
 
-        $this->assertSame(['/', '/contact', '/contact/done', '/missing'], array_map(static fn (array $screen): string => $screen['path'], $screens));
+        $screens = $this->htmlLogScreens->screens($log, ['goContact', 'doSubmit', 'goApi', 'goMissing']);
+
+        $this->assertSame(
+            [['/', null], ['/contact', 'goContact'], ['/contact/done', 'doSubmit'], ['/missing', 'goMissing']],
+            array_map(static fn (array $screen): array => [$screen['path'], $screen['rel']], $screens),
+        );
     }
 
     public function testA302IsNotFollowedSoTheNextRequestTakesTheNextRel(): void
