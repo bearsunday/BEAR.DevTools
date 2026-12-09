@@ -39,7 +39,7 @@ final class ScreenLogTest extends TestCase
     {
         $this->tempDir = sys_get_temp_dir() . '/bear-screen-log-' . bin2hex(random_bytes(4));
         mkdir($this->tempDir . '/screen/checkout', 0777, true);
-        foreach (['01', '02', '03', '04', '05', '06'] as $name) {
+        foreach (['01', '02', '03', '04', '05', '06', '07'] as $name) {
             file_put_contents(sprintf('%s/screen/checkout/%s.png', $this->tempDir, $name), base64_decode(self::ONE_PIXEL_PNG));
         }
 
@@ -56,6 +56,7 @@ final class ScreenLogTest extends TestCase
                     $safe('goCheckoutEntry', '#CheckoutEntry'),
                     $safe('goShopping', '#Shopping'),
                     $safe('goContact', '#Contact', 'See the contact form'),
+                    $safe('goMissing', '#Missing'),
                     $safe('goDone', '#Done'),
                     ['id' => 'doCheckout', 'type' => 'unsafe', 'rt' => '#Shopping', 'title' => 'Check out'],
                     ['id' => 'doSubmit', 'type' => 'unsafe', 'rt' => '#Done', 'title' => 'Send'],
@@ -95,11 +96,12 @@ final class ScreenLogTest extends TestCase
                 ['/contact', 'Contact', 'Contact form', 400, 'doSubmit', 'Send'],
                 ['/missing', null, null, 404, 'goMissing', null],
                 ['/done', 'Done', 'Thank you', 200, 'goDone', null],
+                ['/faq', null, null, 200, 'goFaq', null],
             ],
             array_map(static fn (array $figure): array => [$figure['path'], $figure['state'], $figure['title'], $figure['code'], $figure['rel'], $figure['relTitle']], $figures),
         );
         $this->assertSame([null], array_unique([...array_column($figures, 'stateHref'), ...array_column($figures, 'relHref')]));
-        $this->assertFileExists($this->tempDir . '/docs/screens/checkout/06.png');
+        $this->assertFileExists($this->tempDir . '/docs/screens/checkout/07.png');
         $this->assertSame([], $screenLog->notices());
     }
 
@@ -113,8 +115,9 @@ final class ScreenLogTest extends TestCase
                 ['../alps.html#Shopping', '../alps.html#doCheckout'],
                 ['../alps.html#Contact', '../alps.html#goContact'],
                 ['../alps.html#Contact', '../alps.html#doSubmit'],
-                [null, null],
+                [null, '../alps.html#goMissing'],
                 ['../alps.html#Done', '../alps.html#goDone'],
+                [null, null],
             ],
             array_map(static fn (array $figure): array => [$figure['stateHref'], $figure['relHref']], $figures),
         );
@@ -144,11 +147,12 @@ final class ScreenLogTest extends TestCase
             $request("curl -s -i -X 'POST' 'http://127.0.0.1:8080/contact'", '400 Bad Request', '', 'Contact'),
             $request("curl -s -i 'http://127.0.0.1:8080/missing'", '404 Not Found', '', 'Not Found'),
             $request("curl -s -i 'http://127.0.0.1:8080/done'", '200 OK', '', 'Done'),
+            $request("curl -s -i 'http://127.0.0.1:8080/faq'", '200 OK', '', 'FAQ'),
         ]) . "\n\n";
         $stree = implode("\n", array_map(
             static fn (int $i, string $rel): string => sprintf('├── links[%d]: self:%s', $i, $rel),
-            [0, 1, 2, 3, 4],
-            ['doCheckout', 'goContact', 'doSubmit', 'goMissing', 'goDone'],
+            [0, 1, 2, 3, 4, 5],
+            ['doCheckout', 'goContact', 'doSubmit', 'goMissing', 'goDone', 'goFaq'],
         ));
 
         return [

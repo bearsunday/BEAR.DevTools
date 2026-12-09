@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `vendor/bin/story-docs` shows the ALPS diagrams in `docs/` as images: `alps.svg` at the top of the index, linked to `alps.html`, and `alps.<flow>.svg` on the story pages of each flow. `--alps=<dir>` reads them from another directory.
 - A story row in `Stories.php` accepts `notes`, a map of names to one-line Markdown strings, which `vendor/bin/story-docs` lists on the story page. If `testStory()` declares the metadata parameters explicitly instead of `...$meta`, add `array $notes = []` after `$flow`.
-- `vendor/bin/story-screens` takes a screenshot of each screen in the HTML logs with headless Chrome, and `vendor/bin/story-docs` shows them at the bottom of each story page, captioned with their ALPS states and the links between them, each linked to its descriptor in `alps.html`. Without Chrome it takes nothing; set `CHROME_PATH` when Chrome is not found.
+- `vendor/bin/story-screens` takes a screenshot of each screen in the HTML logs with headless Chrome, and `vendor/bin/story-docs` shows them at the bottom of each story page, captioned with their ALPS states and the links between them; each one that `alps.json` describes links to its descriptor in `alps.html`. Without Chrome it takes nothing; set `CHROME_PATH` when Chrome is not found.
 
 ### Fixed
 - Requires koriym/php-server 1.2. With an older version, the built-in server that `HttpResource` and `vendor/bin/story-screens` start stops answering after several hundred requests (about 40 screenshots).
