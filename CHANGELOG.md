@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A story row in `Stories.php` accepts `notes`, a map of names to one-line Markdown strings, which `vendor/bin/story-docs` lists on the story page. If `testStory()` declares the metadata parameters explicitly instead of `...$meta`, add `array $notes = []` after `$flow`.
 - `vendor/bin/story-screens` takes a screenshot of each screen in the HTML logs with headless Chrome, and `vendor/bin/story-docs` shows them, captioned with their ALPS states, at the bottom of each story page. Without Chrome it takes nothing; set `CHROME_PATH` when Chrome is not found.
 
+### Fixed
+- Requires koriym/php-server 1.2. With an older version, the built-in server that `HttpResource` and `vendor/bin/story-screens` start stops answering after several hundred requests (about 40 screenshots).
+
 ## [1.7.0] - 2026-12-08
 
 ### Added
