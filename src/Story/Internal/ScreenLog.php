@@ -153,7 +153,7 @@ final class ScreenLog
      */
     private function widths(string $source, array $screens): array|null
     {
-        $files = glob($source . '/*.png');
+        $files = glob($source . '/' . HtmlLogScreens::SCREEN_FILES);
         if ($files === false || count($files) !== count($screens)) {
             return null;
         }
@@ -198,7 +198,7 @@ final class ScreenLog
 
     private function clear(string $dir): void
     {
-        $files = glob($dir . '/*.png');
+        $files = glob($dir . '/' . HtmlLogScreens::SCREEN_FILES);
         foreach ($files === false ? [] : $files as $file) {
             unlink($file);
         }

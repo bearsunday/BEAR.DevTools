@@ -120,7 +120,7 @@ cat tests/Http/log/http/<slug>.log
 # Promote reviewed snapshots into tests/Story/golden/
 vendor/bin/story-accept [filter]
 
-# Screenshot each HTML screen with headless Chrome into tests/Http/log/screen/<slug>/<nn>.png
+# Screenshot each HTML screen with headless Chrome into tests/Http/log/screen/<slug>/<nn>.webp
 vendor/bin/story-screens
 
 # Generate Markdown Story Docs (docs/stories/index.md + <slug>.md)

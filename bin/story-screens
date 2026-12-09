@@ -50,7 +50,7 @@ CHROME_PATH, else from where it is usually installed; without Chrome nothing is 
 
 Options:
   --html-log=<dir>    Per-story HTML HTTP log directory (default: <projectRoot>/tests/Http/log/html)
-  --screen-log=<dir>  Where to write <slug>/<nn>.png (default: <projectRoot>/tests/Http/log/screen)
+  --screen-log=<dir>  Where to write <slug>/<nn>.webp (default: <projectRoot>/tests/Http/log/screen)
   --public=<dir>      Directory served for the CSS, images and scripts of the pages (default: <projectRoot>/public)
   -h, --help          Show this help message
 
@@ -112,8 +112,8 @@ $failed = [];
 try {
     foreach (glob(rtrim($htmlLogDir, '/\\') . '/*.log') ?: [] as $log) {
         $dir = rtrim($screenLogDir, '/\\') . '/' . basename($log, '.log');
-        foreach (glob($dir . '/*.png') ?: [] as $png) {
-            unlink($png);
+        foreach (glob($dir . '/' . HtmlLogScreens::SCREEN_FILES) ?: [] as $stale) {
+            unlink($stale);
         }
 
         $screens = $htmlLogScreens->screens((string) file_get_contents($log));
@@ -130,13 +130,13 @@ try {
         foreach ($screens as $screen) {
             file_put_contents($workDir . '/page.html', $screen['html']);
             file_put_contents($workDir . '/page.path', $screen['path']);
-            $png = (string) realpath($dir) . DIRECTORY_SEPARATOR . $screen['file'];
-            if ($chrome->screenshot('http://' . $host . $screen['path'], $png)) {
+            $file = (string) realpath($dir) . DIRECTORY_SEPARATOR . $screen['file'];
+            if ($chrome->screenshot('http://' . $host . $screen['path'], $file)) {
                 $taken++;
                 continue;
             }
 
-            $failed[] = $png;
+            $failed[] = $file;
         }
     }
 } finally {

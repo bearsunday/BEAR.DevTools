@@ -27,10 +27,10 @@ final class HtmlLogScreensTest extends TestCase
 
         $this->assertSame(
             [
-                ['01.png', '/', 200, null],
-                ['02.png', '/contact', 200, 'goContact'],
-                ['03.png', '/contact/done', 200, 'doSubmit'],
-                ['04.png', '/missing', 404, 'goMissing'],
+                ['01.webp', '/', 200, null],
+                ['02.webp', '/contact', 200, 'goContact'],
+                ['03.webp', '/contact/done', 200, 'doSubmit'],
+                ['04.webp', '/missing', 404, 'goMissing'],
             ],
             array_map(static fn (array $screen): array => [$screen['file'], $screen['path'], $screen['code'], $screen['rel']], $screens),
         );

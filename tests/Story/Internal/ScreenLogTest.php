@@ -31,7 +31,7 @@ use const JSON_THROW_ON_ERROR;
 /** @psalm-import-type StoryEntry from StoryDocs */
 final class ScreenLogTest extends TestCase
 {
-    private const ONE_PIXEL_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    private const ONE_PIXEL_WEBP = 'UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAEAcQ0f/+BSKi/wEA';
 
     private string $tempDir = '';
 
@@ -40,7 +40,7 @@ final class ScreenLogTest extends TestCase
         $this->tempDir = sys_get_temp_dir() . '/bear-screen-log-' . bin2hex(random_bytes(4));
         mkdir($this->tempDir . '/screen/checkout', 0777, true);
         foreach (['01', '02', '03', '04', '05', '06', '07'] as $name) {
-            file_put_contents(sprintf('%s/screen/checkout/%s.png', $this->tempDir, $name), base64_decode(self::ONE_PIXEL_PNG));
+            file_put_contents(sprintf('%s/screen/checkout/%s.webp', $this->tempDir, $name), base64_decode(self::ONE_PIXEL_WEBP));
         }
 
         $safe = static fn (string $id, string $rt, string $title = ''): array => ['id' => $id, 'type' => 'safe', 'rt' => $rt] + ($title === '' ? [] : ['title' => $title]);
@@ -101,7 +101,7 @@ final class ScreenLogTest extends TestCase
             array_map(static fn (array $figure): array => [$figure['path'], $figure['state'], $figure['title'], $figure['code'], $figure['rel'], $figure['relTitle']], $figures),
         );
         $this->assertSame([null], array_unique([...array_column($figures, 'stateHref'), ...array_column($figures, 'relHref')]));
-        $this->assertFileExists($this->tempDir . '/docs/screens/checkout/07.png');
+        $this->assertFileExists($this->tempDir . '/docs/screens/checkout/07.webp');
         $this->assertSame([], $screenLog->notices());
     }
 
