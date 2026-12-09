@@ -11,7 +11,9 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
 
+use function array_column;
 use function array_map;
+use function array_unique;
 use function base64_decode;
 use function bin2hex;
 use function file_put_contents;
@@ -54,7 +56,6 @@ final class ScreenLogTest extends TestCase
                     $safe('goCheckoutEntry', '#CheckoutEntry'),
                     $safe('goShopping', '#Shopping'),
                     $safe('goContact', '#Contact', 'See the contact form'),
-                    $safe('goMissing', '#Missing'),
                     $safe('goDone', '#Done'),
                     ['id' => 'doCheckout', 'type' => 'unsafe', 'rt' => '#Shopping', 'title' => 'Check out'],
                     ['id' => 'doSubmit', 'type' => 'unsafe', 'rt' => '#Done', 'title' => 'Send'],
@@ -82,13 +83,9 @@ final class ScreenLogTest extends TestCase
 
     public function testEachScreenIsCaptionedWithTheStateItShows(): void
     {
-        $screenLog = new ScreenLog(
-            $this->tempDir . '/screen',
-            new HtmlLogScreens(new CreateResponse(), new HrefExtractor()),
-            new AlpsProfile($this->tempDir . '/alps.json'),
-        );
+        $screenLog = $this->screenLog();
 
-        $figures = $screenLog->figures($this->entry(), $this->tempDir . '/docs');
+        $figures = $screenLog->figures($this->entry(), $this->tempDir . '/docs', null);
 
         $this->assertSame(
             [
@@ -101,8 +98,35 @@ final class ScreenLogTest extends TestCase
             ],
             array_map(static fn (array $figure): array => [$figure['path'], $figure['state'], $figure['title'], $figure['code'], $figure['rel'], $figure['relTitle']], $figures),
         );
+        $this->assertSame([null], array_unique([...array_column($figures, 'stateHref'), ...array_column($figures, 'relHref')]));
         $this->assertFileExists($this->tempDir . '/docs/screens/checkout/06.png');
         $this->assertSame([], $screenLog->notices());
+    }
+
+    public function testEachDescribedStateAndRelLinksToItsDescriptor(): void
+    {
+        $figures = $this->screenLog()->figures($this->entry(), $this->tempDir . '/docs', '../alps.html');
+
+        $this->assertSame(
+            [
+                ['../alps.html#Top', null],
+                ['../alps.html#Shopping', '../alps.html#doCheckout'],
+                ['../alps.html#Contact', '../alps.html#goContact'],
+                ['../alps.html#Contact', '../alps.html#doSubmit'],
+                [null, null],
+                ['../alps.html#Done', '../alps.html#goDone'],
+            ],
+            array_map(static fn (array $figure): array => [$figure['stateHref'], $figure['relHref']], $figures),
+        );
+    }
+
+    private function screenLog(): ScreenLog
+    {
+        return new ScreenLog(
+            $this->tempDir . '/screen',
+            new HtmlLogScreens(new CreateResponse(), new HrefExtractor()),
+            new AlpsProfile($this->tempDir . '/alps.json'),
+        );
     }
 
     /** @return StoryEntry */

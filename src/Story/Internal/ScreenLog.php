@@ -51,11 +51,12 @@ final class ScreenLog
     }
 
     /**
-     * @param StoryEntry $entry
+     * @param StoryEntry  $entry
+     * @param string|null $alpsHtml The URL of alps.html, to link each state and rel to its descriptor
      *
      * @return list<ScreenFigure>
      */
-    public function figures(array $entry, string $pagesDir): array
+    public function figures(array $entry, string $pagesDir, string|null $alpsHtml): array
     {
         $slug = $entry['slug'];
         $target = sprintf('%s/%s/%s', $pagesDir, self::SCREENS_DIR, $slug);
@@ -85,7 +86,7 @@ final class ScreenLog
                 throw new StoryException(sprintf('Failed to copy %s/%s to %s.', $source, $name, $target));
             }
 
-            $figures[] = $this->figure($screen, sprintf('%s/%s/%s', self::SCREENS_DIR, rawurlencode($slug), $name), $widths[$i], $linkedPaths);
+            $figures[] = $this->figure($screen, sprintf('%s/%s/%s', self::SCREENS_DIR, rawurlencode($slug), $name), $widths[$i], $linkedPaths, $alpsHtml);
         }
 
         return $figures;
@@ -97,9 +98,10 @@ final class ScreenLog
      *
      * @return ScreenFigure
      */
-    private function figure(array $screen, string $src, int $width, array $linkedPaths): array
+    private function figure(array $screen, string $src, int $width, array $linkedPaths, string|null $alpsHtml): array
     {
         $state = $this->state($screen, $linkedPaths);
+        $rel = $screen['rel'];
 
         return [
             'src' => $src,
@@ -107,10 +109,21 @@ final class ScreenLog
             'path' => $screen['path'],
             'state' => $state,
             'title' => $state === null ? null : $this->alps->title($state),
+            'stateHref' => $this->descriptorHref($state, $alpsHtml),
             'code' => $screen['code'],
-            'rel' => $screen['rel'],
-            'relTitle' => $screen['rel'] === null ? null : $this->alps->title($screen['rel']),
+            'rel' => $rel,
+            'relTitle' => $rel === null ? null : $this->alps->title($rel),
+            'relHref' => $this->descriptorHref($rel, $alpsHtml),
         ];
+    }
+
+    private function descriptorHref(string|null $id, string|null $alpsHtml): string|null
+    {
+        if ($id === null || $alpsHtml === null || ! $this->alps->describes($id)) {
+            return null;
+        }
+
+        return $alpsHtml . '#' . rawurlencode($id);
     }
 
     /** @return list<string> */

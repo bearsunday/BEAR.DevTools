@@ -85,7 +85,7 @@ final class StoryDocs
         $this->writeFile($target . '/index.md', $this->indexRenderer->render($entries, $alps));
         foreach ($entries as $entry) {
             $file = $entry['slug'] . '.md';
-            $screens = $this->screenLog->figures($entry, $target);
+            $screens = $this->screenLog->figures($entry, $target, $alps->html());
             $this->screensShown = $this->screensShown || $screens !== [];
             $this->writeFile($target . '/' . $file, $this->pageRenderer->render($entry, $alps, $screens));
             $generated[] = $file;

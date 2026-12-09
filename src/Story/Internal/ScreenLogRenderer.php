@@ -8,7 +8,6 @@ use BEAR\Dev\Types;
 
 use function count;
 use function htmlspecialchars;
-use function rawurlencode;
 use function sprintf;
 
 use const ENT_QUOTES;
@@ -29,11 +28,10 @@ final class ScreenLogRenderer
 
     /**
      * @param list<ScreenFigure> $screens
-     * @param string|null        $alpsHtml The URL of alps.html, to link each state and rel to its descriptor
      *
      * @return list<string>
      */
-    public function lines(array $screens, string|null $alpsHtml): array
+    public function lines(array $screens): array
     {
         if ($screens === []) {
             return [];
@@ -46,12 +44,12 @@ final class ScreenLogRenderer
         ];
         foreach ($screens as $i => $screen) {
             if ($i > 0) {
-                $lines[] = $this->transition($screen, $alpsHtml);
+                $lines[] = $this->transition($screen);
             }
 
             $lines[] = '<figure style="margin:0">';
             $lines[] = $this->image($screen);
-            $lines[] = sprintf('<figcaption><p align="center" style="%s">%s</p></figcaption>', self::SCREEN_CAPTION_STYLE, $this->caption($screen, $alpsHtml));
+            $lines[] = sprintf('<figcaption><p align="center" style="%s">%s</p></figcaption>', self::SCREEN_CAPTION_STYLE, $this->caption($screen));
             $lines[] = '</figure>';
         }
 
@@ -80,11 +78,11 @@ final class ScreenLogRenderer
     }
 
     /** @param ScreenFigure $screen */
-    private function caption(array $screen, string|null $alpsHtml): string
+    private function caption(array $screen): string
     {
         $caption = $screen['state'] === null
             ? '<code>' . $this->html($screen['path']) . '</code>'
-            : $this->descriptor($screen['state'], $screen['title'], $alpsHtml);
+            : $this->descriptor($screen['state'], $screen['title'], $screen['stateHref']);
 
         return $screen['code'] === 200 ? $caption : sprintf('%s <code>%d</code>', $caption, $screen['code']);
     }
@@ -94,18 +92,18 @@ final class ScreenLogRenderer
      *
      * @param ScreenFigure $screen
      */
-    private function transition(array $screen, string|null $alpsHtml): string
+    private function transition(array $screen): string
     {
-        $rel = $screen['rel'] === null ? '' : ' ' . $this->descriptor($screen['rel'], $screen['relTitle'], $alpsHtml);
+        $rel = $screen['rel'] === null ? '' : ' ' . $this->descriptor($screen['rel'], $screen['relTitle'], $screen['relHref']);
 
         return sprintf('<p align="center" style="%s">↓%s</p>', self::TRANSITION_STYLE, $rel);
     }
 
-    private function descriptor(string $id, string|null $title, string|null $alpsHtml): string
+    private function descriptor(string $id, string|null $title, string|null $href): string
     {
         $code = '<code>' . $this->html($id) . '</code>';
-        if ($alpsHtml !== null) {
-            $code = sprintf('<a href="%s">%s</a>', $this->html($alpsHtml . '#' . rawurlencode($id)), $code);
+        if ($href !== null) {
+            $code = sprintf('<a href="%s">%s</a>', $this->html($href), $code);
         }
 
         return $title === null ? $code : $code . ': ' . $this->html($title);
