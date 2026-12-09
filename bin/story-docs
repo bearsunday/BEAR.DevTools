@@ -64,7 +64,7 @@ Options:
   --alps-url=<template>    ALPS diagram URL template with {flow} placeholder
   --alps-embed             Embed filtered ALPS diagram iframe on each story page (requires --alps-url)
   --alps-image=<template>  Show each flow's ALPS diagram image ({flow}) on its story page,
-                           linked to --alps-url when given
+                           linked to --alps-url when given (not with --alps-embed)
   --source-url=<template>  Link each Flow page to its resource method: {path} or {file}, and {line}
   -h, --help               Show this help message
 
@@ -135,6 +135,11 @@ HELP;
     exit(1);
 }
 
+if ($alpsImage !== null && $alpsEmbed) {
+    fwrite(STDERR, "story-docs: --alps-image and --alps-embed show the same diagram; use one.\n");
+    exit(1);
+}
+
 if ($alpsEmbed && $alpsUrl === null) {
     fwrite(STDERR, "story-docs: --alps-embed requires --alps-url.\n");
     exit(1);
@@ -147,11 +152,6 @@ if ($alpsUrl !== null && ! str_contains($alpsUrl, '{flow}')) {
 
 if ($alpsImage !== null && ! str_contains($alpsImage, '{flow}')) {
     fwrite(STDERR, "story-docs: --alps-image must contain {flow} placeholder.\n");
-    exit(1);
-}
-
-if ($alpsImage !== null && $alpsEmbed) {
-    fwrite(STDERR, "story-docs: --alps-image and --alps-embed show the same diagram; use one.\n");
     exit(1);
 }
 

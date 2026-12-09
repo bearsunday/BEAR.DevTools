@@ -473,7 +473,6 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString('--alps-image must contain {flow} placeholder', $badImage['output']);
 
         $imageAndEmbed = $this->runCli([
-            '--alps-url=https://example.test/alps.html?tag={flow}',
             '--alps-image=https://example.test/{flow}.svg',
             '--alps-embed',
         ]);
