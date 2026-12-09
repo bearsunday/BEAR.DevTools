@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\Dev\Story\Internal;
 
 use BEAR\Dev\Story\Exception\StoryException;
+use BEAR\Dev\Types;
 
 use function array_values;
 use function file_get_contents;
@@ -19,6 +20,7 @@ use function trim;
 
 /**
  * @psalm-import-type LoadedStory from StoryLoader
+ * @psalm-import-type StoryNotes from Types
  * @psalm-type StoryEntry = array{
  *     title: string,
  *     slug: string,
@@ -27,6 +29,7 @@ use function trim;
  *     path: string|null,
  *     description: string,
  *     flows: list<string>,
+ *     notes: StoryNotes,
  *     stree: string|null,
  *     httpLog: string|null,
  *     htmlLog: string|null
@@ -102,6 +105,7 @@ final class StoryDocs
                 $story['path'],
                 $story['description'],
                 $story['flows'],
+                $story['notes'],
             );
         }
 
@@ -110,7 +114,7 @@ final class StoryDocs
                 continue;
             }
 
-            $entries[$slug] = $this->buildEntry($slug, $slug, null, null, null, '', []);
+            $entries[$slug] = $this->buildEntry($slug, $slug, null, null, null, '', [], []);
         }
 
         return array_values($entries);
@@ -128,6 +132,7 @@ final class StoryDocs
 
     /**
      * @param list<string> $flows
+     * @param StoryNotes   $notes
      *
      * @return StoryEntry
      */
@@ -139,6 +144,7 @@ final class StoryDocs
         string|null $path,
         string $description,
         array $flows,
+        array $notes,
     ): array {
         return [
             'title' => $title,
@@ -148,6 +154,7 @@ final class StoryDocs
             'path' => $path,
             'description' => $description,
             'flows' => $flows,
+            'notes' => $notes,
             'stree' => $this->readOptional($this->goldenDir . '/' . $slug . '.stree.txt'),
             'httpLog' => $this->readOptional($this->httpLogDir . '/' . $slug . '.log'),
             'htmlLog' => $this->readOptional($this->htmlLogDir . '/' . $slug . '.log'),

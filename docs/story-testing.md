@@ -179,7 +179,7 @@ Credential headers (`Authorization`, `Cookie`, `X-Auth-Token`, etc.) are masked 
 
 ## Story Docs (`vendor/bin/story-docs`)
 
-Generate self-contained Markdown Story Docs (`docs/stories/index.md` + `docs/stories/<slug>.md`) that combine each story's metadata (`description`, `flow`), optional ALPS diagram link and inline embed, approved Semantic Log snapshot (`stree`), and full HTTP logs (API and HTML). See the [live sample Story Docs](stories/index.md) generated from `template/tests/Story/`.
+Generate self-contained Markdown Story Docs (`docs/stories/index.md` + `docs/stories/<slug>.md`) that combine each story's metadata (`description`, `flow`, `notes`), optional ALPS diagram link and inline embed, approved Semantic Log snapshot (`stree`), and full HTTP logs (API and HTML). See the [live sample Story Docs](stories/index.md) generated from `template/tests/Story/`.
 
 ```bash
 vendor/bin/phpunit tests/Story/
@@ -200,15 +200,21 @@ In `Stories.php`, specify only the ALPS flow tag ID (`'flow' => 'flow-checkout'`
     'body' => ['status' => 'ordered'],
     'description' => 'Completes checkout from the cart.',
     'flow' => 'flow-checkout',
+    'notes' => [
+        'role' => 'Member',
+        'help' => '[Checkout help](https://example.com/help/checkout)',
+    ],
 ],
 ```
+
+`'notes'` holds anything else a reader of the story page should know, such as the role the story runs as or a help page. It maps names to Markdown strings, and `story-docs` lists them under **Notes** below the description. The test does not check them. On PHPUnit 10.5, also declare `array $notes = []` after `$flow`, and set `description` and `flow` before `notes`.
 
 When a `Stories` class also defines non-story DataProviders (such as error or upload fixtures), select the story provider method(s) explicitly with `--method=followable` (or comma-separated `--method=followable,persisted`).
 
 | Option | Default | Description |
 |---|---|---|
 | `--out=<dir>` | `<projectRoot>/docs/stories` | Output directory for `index.md` and `<slug>.md` |
-| `--stories=<file>` | `<projectRoot>/tests/Story/Stories.php` (if present) | DataProvider file supplying titles, `description`, and `flow` |
+| `--stories=<file>` | `<projectRoot>/tests/Story/Stories.php` (if present) | DataProvider file supplying titles, `description`, `flow`, and `notes` |
 | `--method=<name[,name]>` | *(all public static zero-arg methods)* | Explicit provider method(s) to load from `--stories` |
 | `--golden=<dir>` | `<projectRoot>/tests/Story/golden` | Approved Semantic Log (`.stree.txt`) directory |
 | `--http-log=<dir>` | `<projectRoot>/tests/Http/log/http` | Per-story API HTTP `.log` directory |

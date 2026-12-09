@@ -255,6 +255,60 @@ final class StoryDocsCliTest extends TestCase
         );
     }
 
+    public function testListsNotesUnderTheDescription(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $outDir = $this->tempDir . '/out';
+        mkdir($goldenDir, 0777, true);
+
+        $class = 'NotesStories_' . bin2hex(random_bytes(4));
+        $storiesFile = $this->tempDir . '/' . $class . '.php';
+        file_put_contents($storiesFile, <<<PHP
+        <?php
+
+        declare(strict_types=1);
+
+        namespace BEAR\\Dev\\Story\\Fixture;
+
+        final class {$class}
+        {
+            public static function stories(): array
+            {
+                return [
+                    'with notes' => [
+                        'uri' => 'page://self/cart#link=self:doAdd',
+                        'code' => 200,
+                        'path' => '/cart',
+                        'body' => [],
+                        'description' => 'Adds an item.',
+                        'flow' => 'flow-cart',
+                        'notes' => ['role' => 'Guest', 'help' => '[Cart help](https://example.test/help/cart)'],
+                    ],
+                    'without notes' => [
+                        'uri' => 'page://self/cart',
+                        'code' => 200,
+                        'path' => '/cart',
+                        'body' => [],
+                        'description' => 'Views the cart.',
+                    ],
+                ];
+            }
+        }
+        PHP);
+        file_put_contents($goldenDir . '/with-notes.stree.txt', "link_request get 'page://self/cart'\n");
+        file_put_contents($goldenDir . '/without-notes.stree.txt', "link_request get 'page://self/cart'\n");
+
+        $result = $this->runCli(['--out=' . $outDir, '--stories=' . $storiesFile, '--golden=' . $goldenDir]);
+
+        $this->assertSame(0, $result['exit'], $result['output']);
+        $this->assertStringContainsString(
+            "Adds an item.\n\n**Notes**\n\n- **role**: Guest\n- **help**: [Cart help](https://example.test/help/cart)\n\n**Tag**\n",
+            (string) file_get_contents($outDir . '/with-notes.md'),
+        );
+        $this->assertStringNotContainsString('**Notes**', (string) file_get_contents($outDir . '/without-notes.md'));
+        $this->assertStringNotContainsString('Guest', (string) file_get_contents($outDir . '/index.md'));
+    }
+
     public function testGeneratesFlatIndexWithoutEmptyColumnsWhenNoFlowsExist(): void
     {
         $goldenDir = $this->tempDir . '/golden';

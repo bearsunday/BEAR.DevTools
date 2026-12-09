@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story\Internal;
 
+use BEAR\Dev\Types;
+
 use function array_map;
 use function htmlspecialchars;
 use function implode;
@@ -21,6 +23,7 @@ use const ENT_QUOTES;
 
 /**
  * @psalm-import-type StoryEntry from StoryDocs
+ * @psalm-import-type StoryNotes from Types
  * @internal
  */
 final class StoryPageRenderer
@@ -54,6 +57,7 @@ final class StoryPageRenderer
             $lines[] = '';
         }
 
+        $this->appendNotes($lines, $entry['notes']);
         $this->appendDiagram($lines, $entry['flows']);
         $this->appendFlow($lines, $entry);
         self::appendStoryUri($lines, $entry['uri']);
@@ -72,6 +76,25 @@ final class StoryPageRenderer
         }
 
         return rtrim(implode("\n", $lines)) . "\n";
+    }
+
+    /**
+     * @param list<string> $lines
+     * @param StoryNotes   $notes
+     */
+    private function appendNotes(array &$lines, array $notes): void
+    {
+        if ($notes === []) {
+            return;
+        }
+
+        $lines[] = '**Notes**';
+        $lines[] = '';
+        foreach ($notes as $name => $value) {
+            $lines[] = sprintf('- **%s**: %s', $name, $value);
+        }
+
+        $lines[] = '';
     }
 
     /**

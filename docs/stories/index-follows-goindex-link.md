@@ -8,6 +8,11 @@ title: "index follows goIndex link"
 
 Starts at the index page and follows its goIndex link.
 
+**Notes**
+
+- **role**: Guest
+- **help**: [BEAR.Sunday tutorial](https://bearsunday.github.io/manuals/1.0/en/tutorial.html)
+
 **Diagram**
 
 [`flow-greeting`](https://bearsunday.github.io/BEAR.DevTools/stories/alps.json.html?tag=flow-greeting&tagOnly=1&label=title)

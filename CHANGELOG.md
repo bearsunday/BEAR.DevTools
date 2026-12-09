@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `vendor/bin/story-docs --alps-image=<template>` shows each flow's ALPS diagram as an image on its story page, linked to `--alps-url` when given. github.com shows the image, while it shows the `--alps-embed` iframe as text.
+- A story row in `Stories.php` accepts `notes`, a map of names to Markdown strings, which `vendor/bin/story-docs` lists on the story page. On PHPUnit 10.5, add `array $notes = []` after `$flow` to `testStory()`.
 
 ## [1.7.0] - 2026-12-08
 

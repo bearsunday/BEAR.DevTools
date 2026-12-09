@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\Dev\Story\Internal;
 
 use BEAR\Dev\Story\Exception\StoryException;
+use BEAR\Dev\Types;
 use ReflectionClass;
 use ReflectionMethod;
 
@@ -21,6 +22,7 @@ use function is_string;
 use function sprintf;
 
 /**
+ * @psalm-import-type StoryNotes from Types
  * @psalm-type LoadedStory = array{
  *     title: string,
  *     slug: string,
@@ -29,14 +31,15 @@ use function sprintf;
  *     path: string,
  *     description: string,
  *     flows: list<string>,
- *     alps: string
+ *     alps: string,
+ *     notes: StoryNotes
  * }
  * @internal
  */
 final class StoryLoader
 {
     private const REQUIRED_PREFIX = ['uri', 'code', 'path', 'body'];
-    private const ALLOWED_META = ['description', 'flow', 'alps'];
+    private const ALLOWED_META = ['description', 'flow', 'alps', 'notes'];
 
     /**
      * @param list<string> $methods Optional public static provider method names to load
@@ -165,6 +168,7 @@ final class StoryLoader
             'description' => $description,
             'flows' => self::parseFlows($title, $row['flow'] ?? [], $source),
             'alps' => $alps,
+            'notes' => self::parseNotes($title, $row['notes'] ?? [], $source),
         ];
     }
 
@@ -181,6 +185,21 @@ final class StoryLoader
                 ));
             }
         }
+    }
+
+    /** @return StoryNotes */
+    private static function parseNotes(string $title, mixed $raw, string $source): array
+    {
+        $notes = [];
+        foreach (is_array($raw) ? $raw : [$raw] as $name => $value) {
+            if (! is_string($name) || ! is_string($value)) {
+                throw new StoryException(sprintf('Story "%s" in %s must have notes as string values keyed by name.', $title, $source));
+            }
+
+            $notes[$name] = $value;
+        }
+
+        return $notes;
     }
 
     /** @return list<string> */
