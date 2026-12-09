@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0.html),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.8.0] - 2026-12-10
 
 ### Added
 - `vendor/bin/story-docs` shows the ALPS diagrams in `docs/` as images: `alps.svg` at the top of the index, linked to `alps.html`, and `alps.<flow>.svg` on the story pages of each flow. `--alps=<dir>` reads them from another directory.
