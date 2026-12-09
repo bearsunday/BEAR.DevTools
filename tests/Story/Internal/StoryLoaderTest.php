@@ -147,11 +147,12 @@ final class StoryLoaderTest extends TestCase
             'a string' => ["'Guest'"],
             'a list' => ["['Guest']"],
             'a value that is not a string' => ["['retries' => 3]"],
+            'a value on two lines' => ['[\'help\' => "one\ntwo"]'],
         ];
     }
 
     #[DataProvider('invalidNotes')]
-    public function testRejectsNotesThatAreNotStringsKeyedByName(string $notes): void
+    public function testRejectsNotesThatAreNotOneLineStringsKeyedByName(string $notes): void
     {
         $class = 'BadNotesStories_' . bin2hex(random_bytes(4));
         $file = $this->writeStoriesFile($class, <<<PHP
@@ -170,7 +171,7 @@ final class StoryLoaderTest extends TestCase
         PHP);
 
         $this->expectException(StoryException::class);
-        $this->expectExceptionMessage('Story "bad notes" in BEAR\\Dev\\Story\\Fixture\\' . $class . '::followable must have notes as string values keyed by name.');
+        $this->expectExceptionMessage('Story "bad notes" in BEAR\\Dev\\Story\\Fixture\\' . $class . '::followable must have notes as one-line string values keyed by name.');
 
         StoryLoader::load($file);
     }
