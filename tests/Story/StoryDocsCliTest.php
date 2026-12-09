@@ -42,7 +42,7 @@ use const PHP_BINARY;
 
 final class StoryDocsCliTest extends TestCase
 {
-    private const ONE_PIXEL_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    private const ONE_PIXEL_WEBP = 'UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAEAcQ0f/+BSKi/wEA';
 
     private string $tempDir = '';
 
@@ -1106,8 +1106,8 @@ final class StoryDocsCliTest extends TestCase
             . $html("curl -s -i -X 'POST' -d '{}' 'http://127.0.0.1:8080/contact'", '303 See Other', "Location: /done\n", '')
             . $html("curl -s -i 'http://127.0.0.1:8080/done'", '200 OK', '', 'Done'),
         );
-        foreach (['01.png', '02.png', '03.png', '04.png'] as $png) {
-            file_put_contents($screenDir . '/' . $png, (string) base64_decode(self::ONE_PIXEL_PNG, true));
+        foreach (['01.webp', '02.webp', '03.webp', '04.webp'] as $file) {
+            file_put_contents($screenDir . '/' . $file, (string) base64_decode(self::ONE_PIXEL_WEBP, true));
         }
 
         file_put_contents($alpsDir . '/alps.html', '<html></html>');
@@ -1115,43 +1115,43 @@ final class StoryDocsCliTest extends TestCase
         $result = $this->runCli($args);
 
         $this->assertSame(0, $result['exit'], $result['output']);
-        $figure = static fn (string $png, string $alt, string $caption): string => "<figure style=\"margin:0\">\n"
-            . "<a href=\"screens/contact/{$png}\"><img src=\"screens/contact/{$png}\" alt=\"{$alt}\" width=\"1\" loading=\"lazy\" "
+        $figure = static fn (string $file, string $alt, string $caption): string => "<figure style=\"margin:0\">\n"
+            . "<a href=\"screens/contact/{$file}\"><img src=\"screens/contact/{$file}\" alt=\"{$alt}\" width=\"1\" loading=\"lazy\" "
             . "style=\"display:block;width:100%;height:auto;border:1px solid #d9e2ec;border-radius:6px\"></a>\n"
             . "<figcaption><p align=\"center\" style=\"margin:10px 0 0;font-size:15px;color:#52616b\">{$caption}</p></figcaption>\n</figure>\n";
         $transition = static fn (string $rel): string => "<p align=\"center\" style=\"margin:22px 0;font-size:14px;color:#52616b\">↓ {$rel}</p>\n";
         $descriptor = static fn (string $id): string => "<a href=\"../alps.html#{$id}\"><code>{$id}</code></a>";
         $this->assertStringEndsWith(
             "</details>\n\n<details open><summary>Screen Log (4 screens)</summary>\n<div style=\"margin-top:16px\">\n"
-            . $figure('01.png', 'Top: Top page', $descriptor('Top') . ': Top page')
+            . $figure('01.webp', 'Top: Top page', $descriptor('Top') . ': Top page')
             . $transition($descriptor('goContact') . ': See the contact form')
-            . $figure('02.png', 'Contact: Contact form', $descriptor('Contact') . ': Contact form')
+            . $figure('02.webp', 'Contact: Contact form', $descriptor('Contact') . ': Contact form')
             . $transition($descriptor('doSubmit') . ': Send it')
-            . $figure('03.png', 'Contact: Contact form', $descriptor('Contact') . ': Contact form <code>400</code>')
+            . $figure('03.webp', 'Contact: Contact form', $descriptor('Contact') . ': Contact form <code>400</code>')
             . $transition($descriptor('doSubmit') . ': Send it')
-            . $figure('04.png', 'Done: Thanks', $descriptor('Done') . ': Thanks')
+            . $figure('04.webp', 'Done: Thanks', $descriptor('Done') . ': Thanks')
             . "</div>\n</details>\n",
             (string) file_get_contents($outDir . '/contact.md'),
         );
-        $this->assertFileExists($outDir . '/screens/contact/04.png');
+        $this->assertFileExists($outDir . '/screens/contact/04.webp');
 
         unlink($alpsDir . '/alps.html');
         $noHtml = $this->runCli($args);
 
         $this->assertSame(0, $noHtml['exit'], $noHtml['output']);
         $page = (string) file_get_contents($outDir . '/contact.md');
-        $this->assertStringContainsString($figure('01.png', 'Top: Top page', '<code>Top</code>: Top page') . $transition('<code>goContact</code>: See the contact form'), $page);
+        $this->assertStringContainsString($figure('01.webp', 'Top: Top page', '<code>Top</code>: Top page') . $transition('<code>goContact</code>: See the contact form'), $page);
         $this->assertStringNotContainsString('alps.html', $page);
 
-        unlink($screenDir . '/04.png');
+        unlink($screenDir . '/04.webp');
         $mismatch = $this->runCli($args);
 
         $this->assertSame(0, $mismatch['exit'], $mismatch['output']);
         $this->assertStringContainsString('contact: the screenshots in ' . $this->tempDir . '/log/screen/contact do not match the 4 screens of its HTML log', $mismatch['output']);
         $this->assertStringNotContainsString('Screen Log', (string) file_get_contents($outDir . '/contact.md'));
-        $this->assertFileDoesNotExist($outDir . '/screens/contact/01.png');
+        $this->assertFileDoesNotExist($outDir . '/screens/contact/01.webp');
 
-        file_put_contents($screenDir . '/04.png', (string) base64_decode(self::ONE_PIXEL_PNG, true));
+        file_put_contents($screenDir . '/04.webp', (string) base64_decode(self::ONE_PIXEL_WEBP, true));
         unlink($alpsDir . '/alps.json');
         $noAlps = $this->runCli($args);
 
@@ -1168,13 +1168,13 @@ final class StoryDocsCliTest extends TestCase
         mkdir($goldenDir, 0777, true);
         mkdir($screenDir, 0777, true);
         file_put_contents($goldenDir . '/contact.stree.txt', "link_request get 'page://self/index'\n└── close link_response\n");
-        file_put_contents($screenDir . '/01.png', (string) base64_decode(self::ONE_PIXEL_PNG, true));
+        file_put_contents($screenDir . '/01.webp', (string) base64_decode(self::ONE_PIXEL_WEBP, true));
 
         $result = $this->runCli(['--out=' . $outDir, '--golden=' . $goldenDir, '--screen-log=' . $outDir . '/screens/']);
 
         $this->assertSame(1, $result['exit'], $result['output']);
         $this->assertStringContainsString('story-docs: --screen-log must not be the screens directory of --out', $result['output']);
-        $this->assertFileExists($screenDir . '/01.png');
+        $this->assertFileExists($screenDir . '/01.webp');
     }
 
     /**

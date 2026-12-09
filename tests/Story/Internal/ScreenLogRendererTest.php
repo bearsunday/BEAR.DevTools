@@ -44,7 +44,7 @@ final class ScreenLogRendererTest extends TestCase
     private function figure(string $path, string|null $state, string|null $title, string|null $stateHref, int $code, string|null $rel, string|null $relTitle, string|null $relHref): array
     {
         return [
-            'src' => 'screens/story/01.png',
+            'src' => 'screens/story/01.webp',
             'width' => 1280,
             'path' => $path,
             'state' => $state,

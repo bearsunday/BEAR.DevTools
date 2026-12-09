@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0.html),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- `vendor/bin/story-screens` writes the screenshots as WebP (`<nn>.webp`), about a tenth of the size of PNG. The old `*.png` files are left in place: delete them from the screen log and from `docs/stories/screens/`.
+
 ## [1.8.0] - 2026-12-10
 
 ### Added

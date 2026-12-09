@@ -75,7 +75,7 @@ final class HeadlessChrome
     }
 
     /** Whether Chrome wrote the screenshot; it exits with 0 even when it did not */
-    public function screenshot(string $url, string $png): bool
+    public function screenshot(string $url, string $file): bool
     {
         if (! is_dir($this->workDir)) {
             mkdir($this->workDir, 0700, true);
@@ -90,7 +90,7 @@ final class HeadlessChrome
                 '--hide-scrollbars',
                 '--user-data-dir=' . $this->workDir . '/profile',
                 '--window-size=' . self::WINDOW_SIZE,
-                '--screenshot=' . $png,
+                '--screenshot=' . $file,
                 $url,
             ],
             [0 => ['pipe', 'r'], 1 => ['file', $null, 'w'], 2 => ['file', $null, 'w']],
@@ -112,6 +112,6 @@ final class HeadlessChrome
 
         proc_close($process);
 
-        return is_file($png) && filesize($png) > 0;
+        return is_file($file) && filesize($file) > 0;
     }
 }

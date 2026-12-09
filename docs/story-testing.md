@@ -282,7 +282,7 @@ vendor/bin/story-screens
 vendor/bin/story-docs
 ```
 
-A screen is an HTML response that the story does not leave by following its `Location`. `story-screens` serves each logged page at its own URL, together with the files in `public/`, so that the pages get their CSS, fonts and images; it does not run the application. It writes `tests/Http/log/screen/<slug>/01.png`, `02.png`, … at 1280×900. `story-docs` copies them to `docs/stories/screens/<slug>/`.
+A screen is an HTML response that the story does not leave by following its `Location`. `story-screens` serves each logged page at its own URL, together with the files in `public/`, so that the pages get their CSS, fonts and images; it does not run the application. It writes `tests/Http/log/screen/<slug>/01.webp`, `02.webp`, … at 1280×900. `story-docs` copies them to `docs/stories/screens/<slug>/`.
 
 Each screen is captioned with the `id` and `title` of the ALPS state it shows, and each step between two screens with the `id` of the link the story followed and its `title`. The states and titles are read from `alps.json` in `--alps=<dir>`, and each `id` it describes links to its descriptor in `alps.html` when that is there too. A screen whose state is not found is captioned with its path, and `story-docs` says so when there is no `alps.json`.
 
@@ -291,7 +291,7 @@ Each screen is captioned with the `id` and `title` of the ALPS state it shows, a
 | Option | Default | Description |
 |---|---|---|
 | `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML HTTP `.log` directory |
-| `--screen-log=<dir>` | `<projectRoot>/tests/Http/log/screen` | Where to write `<slug>/<nn>.png` |
+| `--screen-log=<dir>` | `<projectRoot>/tests/Http/log/screen` | Where to write `<slug>/<nn>.webp` |
 | `--public=<dir>` | `<projectRoot>/public` | Directory served for the CSS, images and scripts of the pages |
 
 ## Golden Snapshots & `story-accept`

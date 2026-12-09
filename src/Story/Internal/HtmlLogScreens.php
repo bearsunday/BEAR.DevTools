@@ -49,8 +49,12 @@ final class HtmlLogScreens
     private const HREF_TEMPLATE_OR_QUERY = '/[?#{].*/s';
     private const HTML = 'text/html';
 
+    /** Chrome writes the format that the extension of `--screenshot` names */
+    private const SCREEN_EXTENSION = '.webp';
+
     /** The screenshot of each screen in the screen log, numbered from 1 in the order of the log */
-    private const SCREEN_FILE = '%02d.png';
+    private const SCREEN_FILE = '%02d' . self::SCREEN_EXTENSION;
+    public const SCREEN_FILES = '*' . self::SCREEN_EXTENSION;
 
     public function __construct(
         private readonly CreateResponse $createResponse,

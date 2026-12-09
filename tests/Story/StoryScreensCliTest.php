@@ -78,15 +78,15 @@ final class StoryScreensCliTest extends TestCase
     {
         $this->fakeChrome('shoot');
         mkdir($this->tempDir . '/log/screen/contact', 0777, true);
-        file_put_contents($this->tempDir . '/log/screen/contact/09.png', 'stale');
+        file_put_contents($this->tempDir . '/log/screen/contact/09.webp', 'stale');
 
         $result = $this->runCli();
 
         $this->assertSame(0, $result['exit'], $result['output']);
         $this->assertStringContainsString('Took 3 screenshots of 1 story in ' . $this->tempDir . '/log/screen', $result['output']);
-        $pngs = glob($this->tempDir . '/log/screen/contact/*.png') ?: [];
-        sort($pngs);
-        $this->assertSame(['01.png', '02.png', '03.png'], array_map('basename', $pngs));
+        $screenshots = glob($this->tempDir . '/log/screen/contact/*.webp') ?: [];
+        sort($screenshots);
+        $this->assertSame(['01.webp', '02.webp', '03.webp'], array_map('basename', $screenshots));
         $this->assertDirectoryDoesNotExist($this->tempDir . '/log/screen/api');
         $this->assertMatchesRegularExpression('#^http://127\.0\.0\.1:\d+/contact/done$#', (string) file_get_contents($this->tempDir . '/pages/02.url'));
         $this->assertStringContainsString('<h1>Done</h1>', (string) file_get_contents($this->tempDir . '/pages/02.html'));
@@ -112,7 +112,7 @@ final class StoryScreensCliTest extends TestCase
         $result = $this->runCli();
 
         $this->assertSame(1, $result['exit'], $result['output']);
-        $this->assertStringContainsString('story-screens: could not write ' . $this->tempDir . '/log/screen/contact/01.png', $result['output']);
+        $this->assertStringContainsString('story-screens: could not write ' . $this->tempDir . '/log/screen/contact/01.webp', $result['output']);
     }
 
     public function testTakesNothingWithoutChrome(): void
@@ -127,7 +127,7 @@ final class StoryScreensCliTest extends TestCase
     }
 
     /**
-     * A Chrome that writes a one-pixel PNG for `shoot` and nothing for `fail`
+     * A Chrome that writes a one-pixel WebP for `shoot` and nothing for `fail`
      *
      * It keeps the URL it was given, the page there, `/style.css` and `/missing.jpg` of that host in pages/<nn>.*.
      */
@@ -141,23 +141,23 @@ final class StoryScreensCliTest extends TestCase
         $script = $this->tempDir . '/fake-chrome.php';
         file_put_contents($script, sprintf(<<<'PHP'
         <?php
-        $png = '';
+        $file = '';
         foreach ($argv as $arg) {
             if (str_starts_with($arg, '--screenshot=')) {
-                $png = substr($arg, 13);
+                $file = substr($arg, 13);
             }
         }
 
         $url = (string) end($argv);
         $origin = (string) preg_replace('#^(https?://[^/]+).*#', '$1', $url);
-        $saved = %s . '/' . basename($png, '.png');
+        $saved = %s . '/' . basename($file, '.webp');
         $get = static fn (string $url): string => (string) file_get_contents($url, false, stream_context_create(['http' => ['ignore_errors' => true]]));
         file_put_contents($saved . '.url', $url);
         file_put_contents($saved . '.html', $get($url));
         file_put_contents($saved . '.css', $get($origin . '/style.css'));
         file_put_contents($saved . '.missing', $get($origin . '/missing.jpg'));
         if (getenv('FAKE_CHROME') === 'shoot') {
-            file_put_contents($png, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
+            file_put_contents($file, base64_decode('UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAEAcQ0f/+BSKi/wEA'));
         }
 
         PHP, var_export($this->tempDir . '/pages', true)));
