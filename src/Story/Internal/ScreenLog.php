@@ -85,19 +85,31 @@ final class ScreenLog
                 throw new StoryException(sprintf('Failed to copy %s/%s to %s.', $source, $name, $target));
             }
 
-            $state = $this->state($screen, $linkedPaths);
-            $figures[] = [
-                'src' => sprintf('%s/%s/%s', self::SCREENS_DIR, rawurlencode($slug), $name),
-                'width' => $widths[$i],
-                'label' => $state ?? $screen['path'],
-                'title' => $state === null ? null : $this->alps->title($state),
-                'code' => $screen['code'],
-                'rel' => $screen['rel'],
-                'relTitle' => $screen['rel'] === null ? null : $this->alps->title($screen['rel']),
-            ];
+            $figures[] = $this->figure($screen, sprintf('%s/%s/%s', self::SCREENS_DIR, rawurlencode($slug), $name), $widths[$i], $linkedPaths);
         }
 
         return $figures;
+    }
+
+    /**
+     * @param LoggedScreen $screen
+     * @param LinkedRels   $linkedPaths
+     *
+     * @return ScreenFigure
+     */
+    private function figure(array $screen, string $src, int $width, array $linkedPaths): array
+    {
+        $state = $this->state($screen, $linkedPaths);
+
+        return [
+            'src' => $src,
+            'width' => $width,
+            'label' => $state ?? $screen['path'],
+            'title' => $state === null ? null : $this->alps->title($state),
+            'code' => $screen['code'],
+            'rel' => $screen['rel'],
+            'relTitle' => $screen['rel'] === null ? null : $this->alps->title($screen['rel']),
+        ];
     }
 
     /** @return list<string> */

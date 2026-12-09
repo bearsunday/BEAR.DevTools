@@ -99,6 +99,7 @@ src/
 │       ├── HtmlLogScreens.php     # The screens of an HTML log: HTML responses the story does not redirect from (internal)
 │       ├── PageIdentity.php       # When two requests show one page of a Flow (internal)
 │       ├── ScreenLog.php          # Copies the screenshots of a story next to its page and captions them (internal)
+│       ├── ScreenLogRenderer.php  # Renders the Screen Log section of a story page (internal)
 │       ├── screen-router.php      # Router story-screens serves a logged page and public/ with (internal)
 │       ├── SourceUrl.php          # The --source-url link of the resource method a request runs (internal)
 │       ├── StoryDocs.php          # Orchestrates docs/stories/index.md + <slug>.md generation (internal)
