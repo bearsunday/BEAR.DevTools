@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Http;
 
+use BEAR\Dev\Html\LinkHeader;
 use BEAR\Resource\NullResourceObject;
 use PHPUnit\Framework\TestCase;
+
+use function array_map;
 
 final class HrefExtractorTest extends TestCase
 {
@@ -95,6 +98,18 @@ final class HrefExtractorTest extends TestCase
         $link = (new HrefExtractor())->link('doCreate', $ro);
 
         $this->assertSame(['/item', 'post'], [$link?->href, $link?->method]);
+    }
+
+    public function testLinkHeadersAreEachLinkWithItsRelAsWritten(): void
+    {
+        $ro = $this->ro('<p>no link</p>');
+        $ro->headers = ['link' => '</next>; rel="goNext", </items{?page}>; rel="goItems goList", </item>; rel="doCreate"; method="post", </x>'];
+        $links = array_map(
+            static fn (LinkHeader $link): array => [$link->rel, $link->href, $link->method],
+            (new HrefExtractor())->linkHeaders($ro),
+        );
+
+        $this->assertSame([['goNext', '/next', 'get'], ['goItems goList', '/items{?page}', 'get'], ['doCreate', '/item', 'post']], $links);
     }
 
     public function testHtmlFormIsReadBeforeLinkHeader(): void
