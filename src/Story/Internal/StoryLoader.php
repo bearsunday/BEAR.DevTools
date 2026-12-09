@@ -20,7 +20,7 @@ use function is_file;
 use function is_int;
 use function is_string;
 use function sprintf;
-use function str_contains;
+use function strpbrk;
 
 /**
  * @psalm-import-type StoryNotes from Types
@@ -193,7 +193,7 @@ final class StoryLoader
     {
         $notes = [];
         foreach (is_array($raw) ? $raw : [$raw] as $name => $value) {
-            if (! is_string($name) || ! is_string($value) || str_contains($value, "\n")) {
+            if (! is_string($name) || ! is_string($value) || strpbrk($value, "\r\n") !== false) {
                 throw new StoryException(sprintf('Story "%s" in %s must have notes as one-line string values keyed by name.', $title, $source));
             }
 

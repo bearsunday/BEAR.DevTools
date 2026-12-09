@@ -148,6 +148,7 @@ final class StoryLoaderTest extends TestCase
             'a list' => ["['Guest']"],
             'a value that is not a string' => ["['retries' => 3]"],
             'a value on two lines' => ['[\'help\' => "one\ntwo"]'],
+            'a value with a carriage return' => ['[\'help\' => "one\rtwo"]'],
         ];
     }
 
