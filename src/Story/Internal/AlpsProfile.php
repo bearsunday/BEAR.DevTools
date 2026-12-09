@@ -36,6 +36,11 @@ final class AlpsProfile
         $this->collect($profile['alps']);
     }
 
+    public function describes(string $id): bool
+    {
+        return isset($this->descriptors[$id]);
+    }
+
     public function title(string $id): string|null
     {
         return $this->descriptors[$id]['title'] ?? null;

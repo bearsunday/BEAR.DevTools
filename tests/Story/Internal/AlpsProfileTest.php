@@ -56,6 +56,16 @@ final class AlpsProfileTest extends TestCase
         $this->assertNull($alps->title('unknown'));
     }
 
+    public function testDescribesTheIdsOfItsDescriptors(): void
+    {
+        $alps = new AlpsProfile($this->file);
+
+        $this->assertTrue($alps->describes('Top'));
+        $this->assertTrue($alps->describes('goContact'));
+        $this->assertTrue($alps->describes('doSubmit'));
+        $this->assertFalse($alps->describes('Done'));
+    }
+
     public function testReturnStateIsTheRtWithoutItsHash(): void
     {
         $alps = new AlpsProfile($this->file);
@@ -69,6 +79,7 @@ final class AlpsProfileTest extends TestCase
     {
         $alps = new AlpsProfile($this->file . '.missing');
 
+        $this->assertFalse($alps->describes('Top'));
         $this->assertNull($alps->title('Top'));
         $this->assertNull($alps->returnState('goContact'));
     }

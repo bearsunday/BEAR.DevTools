@@ -1110,6 +1110,7 @@ final class StoryDocsCliTest extends TestCase
             file_put_contents($screenDir . '/' . $png, (string) base64_decode(self::ONE_PIXEL_PNG, true));
         }
 
+        file_put_contents($alpsDir . '/alps.html', '<html></html>');
         $args = ['--out=' . $outDir, '--golden=' . $goldenDir, '--html-log=' . $htmlLogDir, '--screen-log=' . $this->tempDir . '/log/screen', '--alps=' . $alpsDir];
         $result = $this->runCli($args);
 
@@ -1119,19 +1120,28 @@ final class StoryDocsCliTest extends TestCase
             . "style=\"display:block;width:100%;height:auto;border:1px solid #d9e2ec;border-radius:6px\"></a>\n"
             . "<figcaption><p align=\"center\" style=\"margin:10px 0 0;font-size:15px;color:#52616b\">{$caption}</p></figcaption>\n</figure>\n";
         $transition = static fn (string $rel): string => "<p align=\"center\" style=\"margin:22px 0;font-size:14px;color:#52616b\">↓ {$rel}</p>\n";
+        $descriptor = static fn (string $id): string => "<a href=\"../alps.html#{$id}\"><code>{$id}</code></a>";
         $this->assertStringEndsWith(
             "</details>\n\n<details open><summary>Screen Log (4 screens)</summary>\n<div style=\"margin-top:16px\">\n"
-            . $figure('01.png', 'Top: Top page', '<code>Top</code>: Top page')
-            . $transition('See the contact form <code>goContact</code>')
-            . $figure('02.png', 'Contact: Contact form', '<code>Contact</code>: Contact form')
-            . $transition('Send it <code>doSubmit</code>')
-            . $figure('03.png', 'Contact: Contact form', '<code>Contact</code>: Contact form <code>400</code>')
-            . $transition('Send it <code>doSubmit</code>')
-            . $figure('04.png', 'Done: Thanks', '<code>Done</code>: Thanks')
+            . $figure('01.png', 'Top: Top page', $descriptor('Top') . ': Top page')
+            . $transition($descriptor('goContact') . ': See the contact form')
+            . $figure('02.png', 'Contact: Contact form', $descriptor('Contact') . ': Contact form')
+            . $transition($descriptor('doSubmit') . ': Send it')
+            . $figure('03.png', 'Contact: Contact form', $descriptor('Contact') . ': Contact form <code>400</code>')
+            . $transition($descriptor('doSubmit') . ': Send it')
+            . $figure('04.png', 'Done: Thanks', $descriptor('Done') . ': Thanks')
             . "</div>\n</details>\n",
             (string) file_get_contents($outDir . '/contact.md'),
         );
         $this->assertFileExists($outDir . '/screens/contact/04.png');
+
+        unlink($alpsDir . '/alps.html');
+        $noHtml = $this->runCli($args);
+
+        $this->assertSame(0, $noHtml['exit'], $noHtml['output']);
+        $page = (string) file_get_contents($outDir . '/contact.md');
+        $this->assertStringContainsString($figure('01.png', 'Top: Top page', '<code>Top</code>: Top page') . $transition('<code>goContact</code>: See the contact form'), $page);
+        $this->assertStringNotContainsString('alps.html', $page);
 
         unlink($screenDir . '/04.png');
         $mismatch = $this->runCli($args);

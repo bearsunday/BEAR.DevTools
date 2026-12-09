@@ -64,7 +64,8 @@ final class ScreenLogRenderer
     private function image(array $screen): string
     {
         $src = $this->html($screen['src']);
-        $alt = $screen['title'] === null ? $screen['label'] : $screen['label'] . ': ' . $screen['title'];
+        $label = $screen['state'] ?? $screen['path'];
+        $alt = $screen['title'] === null ? $label : $label . ': ' . $screen['title'];
 
         return sprintf(
             '<a href="%s"><img src="%s" alt="%s" width="%d" loading="lazy" style="%s"></a>',
@@ -79,10 +80,9 @@ final class ScreenLogRenderer
     /** @param ScreenFigure $screen */
     private function caption(array $screen): string
     {
-        $caption = '<code>' . $this->html($screen['label']) . '</code>';
-        if ($screen['title'] !== null) {
-            $caption .= ': ' . $this->html($screen['title']);
-        }
+        $caption = $screen['state'] === null
+            ? '<code>' . $this->html($screen['path']) . '</code>'
+            : $this->descriptor($screen['state'], $screen['title'], $screen['stateHref']);
 
         return $screen['code'] === 200 ? $caption : sprintf('%s <code>%d</code>', $caption, $screen['code']);
     }
@@ -94,13 +94,19 @@ final class ScreenLogRenderer
      */
     private function transition(array $screen): string
     {
-        if ($screen['rel'] === null) {
-            return sprintf('<p align="center" style="%s">↓</p>', self::TRANSITION_STYLE);
+        $rel = $screen['rel'] === null ? '' : ' ' . $this->descriptor($screen['rel'], $screen['relTitle'], $screen['relHref']);
+
+        return sprintf('<p align="center" style="%s">↓%s</p>', self::TRANSITION_STYLE, $rel);
+    }
+
+    private function descriptor(string $id, string|null $title, string|null $href): string
+    {
+        $code = '<code>' . $this->html($id) . '</code>';
+        if ($href !== null) {
+            $code = sprintf('<a href="%s">%s</a>', $this->html($href), $code);
         }
 
-        $title = $screen['relTitle'] === null ? '' : $this->html($screen['relTitle']) . ' ';
-
-        return sprintf('<p align="center" style="%s">↓ %s<code>%s</code></p>', self::TRANSITION_STYLE, $title, $this->html($screen['rel']));
+        return $title === null ? $code : $code . ': ' . $this->html($title);
     }
 
     private function html(string $text): string
