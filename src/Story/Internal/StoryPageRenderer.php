@@ -32,6 +32,7 @@ final class StoryPageRenderer
         private readonly StoryFlow $flow,
         private readonly string|null $alpsUrlTemplate = null,
         private readonly string|null $alpsEmbedUrlTemplate = null,
+        private readonly string|null $alpsImageUrlTemplate = null,
     ) {
     }
 
@@ -104,6 +105,7 @@ final class StoryPageRenderer
         $lines[] = '';
         $lines[] = $this->renderFlows($flows);
         $lines[] = '';
+        $this->appendDiagramImages($lines, $flows);
         $this->appendEmbeddedDiagram($lines, $flows);
     }
 
@@ -125,7 +127,31 @@ final class StoryPageRenderer
 
     private function flowLabel(): string
     {
-        return $this->alpsUrlTemplate !== null && $this->alpsUrlTemplate !== '' ? 'Diagram' : 'Tag';
+        return $this->hasAlpsUrl() || ($this->alpsImageUrlTemplate !== null && $this->alpsImageUrlTemplate !== '') ? 'Diagram' : 'Tag';
+    }
+
+    private function hasAlpsUrl(): bool
+    {
+        return $this->alpsUrlTemplate !== null && $this->alpsUrlTemplate !== '';
+    }
+
+    /**
+     * @param list<string> $lines
+     * @param list<string> $flows
+     */
+    private function appendDiagramImages(array &$lines, array $flows): void
+    {
+        if ($this->alpsImageUrlTemplate === null || $this->alpsImageUrlTemplate === '') {
+            return;
+        }
+
+        foreach ($flows as $flow) {
+            $image = sprintf('![ALPS Diagram: %s](%s)', $flow, str_replace('{flow}', rawurlencode($flow), $this->alpsImageUrlTemplate));
+            $lines[] = $this->hasAlpsUrl()
+                ? sprintf('[%s](%s)', $image, str_replace('{flow}', rawurlencode($flow), (string) $this->alpsUrlTemplate))
+                : $image;
+            $lines[] = '';
+        }
     }
 
     /**

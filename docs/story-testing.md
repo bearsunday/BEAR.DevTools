@@ -215,6 +215,7 @@ When a `Stories` class also defines non-story DataProviders (such as error or up
 | `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML HTTP `.log` directory |
 | `--alps-url=<template>` | *(none)* | ALPS diagram URL template with required `{flow}` placeholder |
 | `--alps-embed` | *(off)* | Embed a filtered ALPS diagram `<iframe>` (`embed=1`) on each story page (requires `--alps-url`) |
+| `--alps-image=<template>` | *(none)* | Show each flow's ALPS diagram image (`{flow}`) on its story page, linked to `--alps-url` when given; cannot be combined with `--alps-embed` |
 | `--source-url=<template>` | *(none)* | Link each page under **Flow** on a story page to its resource method, with `{path}` or `{file}` and optional `{line}` |
 
 `--source-url` links each page to the method of its request, or of the last one when the story requests the page several times in a row, e.g. `onPost` when the story posts a form there. `{path}` is the file that declares the method, relative to the project root, `{file}` is its absolute path, and `{line}` is the line of the method. When the class has no such method, or gets it from `vendor/` or from outside the project, they point to the class instead:
@@ -238,6 +239,15 @@ addEventListener('message', (e) => {
   }
 });
 </script>
+```
+
+github.com shows the `<iframe>` of `--alps-embed` as text. To show the diagrams there as well, generate one SVG per flow with `asd` 2.4 or later, publish them with your docs, and pass their URL to `--alps-image`. Each image links to its `--alps-url` page:
+
+```bash
+asd --tag flow-checkout --label title -f svg -o docs/diagrams/flow-checkout.svg alps.json
+vendor/bin/story-docs \
+  --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title' \
+  --alps-image='https://example.github.io/app/diagrams/{flow}.svg'
 ```
 
 `index.md` is plain GFM, so column widths come from your layout. To fit the index of a `--alps-url` run to the screen with a wider Story column and to shade the flow rows, add:

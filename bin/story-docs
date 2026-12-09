@@ -41,6 +41,7 @@ $httpLogDir = $projectRoot . '/tests/Http/log/http';
 $htmlLogDir = $projectRoot . '/tests/Http/log/html';
 $alpsUrl = null;
 $alpsEmbed = false;
+$alpsImage = null;
 $sourceUrl = null;
 /** @var list<string> $methods */
 $methods = [];
@@ -62,6 +63,8 @@ Options:
   --html-log=<dir>         Per-story HTML HTTP log directory (default: <projectRoot>/tests/Http/log/html)
   --alps-url=<template>    ALPS diagram URL template with {flow} placeholder
   --alps-embed             Embed filtered ALPS diagram iframe on each story page (requires --alps-url)
+  --alps-image=<template>  Show each flow's ALPS diagram image ({flow}) on its story page,
+                           linked to --alps-url when given
   --source-url=<template>  Link each Flow page to its resource method: {path} or {file}, and {line}
   -h, --help               Show this help message
 
@@ -118,6 +121,11 @@ HELP;
         continue;
     }
 
+    if (str_starts_with($arg, '--alps-image=')) {
+        $alpsImage = substr($arg, 13);
+        continue;
+    }
+
     if (str_starts_with($arg, '--source-url=')) {
         $sourceUrl = substr($arg, 13);
         continue;
@@ -137,6 +145,16 @@ if ($alpsUrl !== null && ! str_contains($alpsUrl, '{flow}')) {
     exit(1);
 }
 
+if ($alpsImage !== null && ! str_contains($alpsImage, '{flow}')) {
+    fwrite(STDERR, "story-docs: --alps-image must contain {flow} placeholder.\n");
+    exit(1);
+}
+
+if ($alpsImage !== null && $alpsEmbed) {
+    fwrite(STDERR, "story-docs: --alps-image and --alps-embed show the same diagram; use one.\n");
+    exit(1);
+}
+
 if ($sourceUrl !== null && ! str_contains($sourceUrl, '{path}') && ! str_contains($sourceUrl, '{file}')) {
     fwrite(STDERR, "story-docs: --source-url must contain {path} or {file} placeholder.\n");
     exit(1);
@@ -153,7 +171,7 @@ if ($alpsEmbed && $alpsUrl !== null) {
 }
 
 $resolvedStories = $storiesExplicit || is_file($storiesFile) ? $storiesFile : null;
-$docs = new StoryDocs($goldenDir, $httpLogDir, $htmlLogDir, new SourceUrl($sourceUrl, $projectRoot, $vendorDir), $alpsUrl, $alpsEmbedUrl);
+$docs = new StoryDocs($goldenDir, $httpLogDir, $htmlLogDir, new SourceUrl($sourceUrl, $projectRoot, $vendorDir), $alpsUrl, $alpsEmbedUrl, $alpsImage);
 
 try {
     $generated = $docs->generate($outDir, $resolvedStories, $methods);

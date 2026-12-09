@@ -48,13 +48,14 @@ final class StoryDocs
         SourceUrl $sourceUrl,
         string|null $alpsUrlTemplate = null,
         string|null $alpsEmbedUrlTemplate = null,
+        string|null $alpsImageUrlTemplate = null,
     ) {
         $this->goldenDir = rtrim($goldenDir, '/\\');
         $this->httpLogDir = rtrim($httpLogDir, '/\\');
         $this->htmlLogDir = rtrim($htmlLogDir, '/\\');
         $flow = new StoryFlow($sourceUrl, new PageIdentity());
         $this->indexRenderer = new StoryIndexRenderer($flow, $alpsUrlTemplate);
-        $this->pageRenderer = new StoryPageRenderer($flow, $alpsUrlTemplate, $alpsEmbedUrlTemplate);
+        $this->pageRenderer = new StoryPageRenderer($flow, $alpsUrlTemplate, $alpsEmbedUrlTemplate, $alpsImageUrlTemplate);
     }
 
     /**

@@ -122,6 +122,7 @@ vendor/bin/story-accept [filter]
 
 # Generate Markdown Story Docs (docs/stories/index.md + <slug>.md)
 vendor/bin/story-docs [--alps-url='https://.../alps.json.html?tag={flow}&tagOnly=1' --alps-embed]
+vendor/bin/story-docs --alps-url='https://.../alps.json.html?tag={flow}&tagOnly=1' --alps-image='https://.../diagrams/{flow}.svg'
 ```
 
 ## Architecture
