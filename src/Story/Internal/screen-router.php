@@ -20,7 +20,7 @@ if ($path === file_get_contents(__DIR__ . '/page.path')) {
 }
 
 $file = (string) getcwd() . rawurldecode($path);
-if (is_file($file) && pathinfo($file, PATHINFO_EXTENSION) !== 'php') {
+if (is_file($file) && strtolower(pathinfo($file, PATHINFO_EXTENSION)) !== 'php') {
     return false;
 }
 
