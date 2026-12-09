@@ -184,7 +184,7 @@ Generate self-contained Markdown Story Docs (`docs/stories/index.md` + `docs/sto
 ```bash
 vendor/bin/phpunit tests/Story/
 vendor/bin/story-docs \
-  --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title' \
+  --alps-url='https://example.github.io/app/alps.html?tag={flow}&tagOnly=1&label=title' \
   --alps-embed
 ```
 

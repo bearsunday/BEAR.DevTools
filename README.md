@@ -65,7 +65,7 @@ vendor/bin/story-accept           # promote all received snapshots
 vendor/bin/story-accept cart      # promote matching snapshots only
 
 vendor/bin/story-docs \
-  --alps-url='https://example.github.io/app/alps.json.html?tag={flow}&tagOnly=1&label=title' \
+  --alps-url='https://example.github.io/app/alps.html?tag={flow}&tagOnly=1&label=title' \
   --alps-embed
 ```
 

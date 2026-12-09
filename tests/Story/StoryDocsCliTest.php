@@ -259,6 +259,10 @@ final class StoryDocsCliTest extends TestCase
         $page = (string) file_get_contents($outDir . '/two-flows.md');
         $this->assertStringContainsString('<iframe', $page);
         $this->assertStringNotContainsString('![ALPS Diagram: ', $page);
+        $this->assertStringContainsString(
+            '[![ALPS Diagram](../alps.svg)](../alps.svg)',
+            (string) file_get_contents($outDir . '/index.md'),
+        );
     }
 
     public function testFindsTheAlpsDiagramsInAnyDirectory(): void
