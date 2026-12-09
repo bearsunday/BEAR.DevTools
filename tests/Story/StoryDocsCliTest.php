@@ -1115,7 +1115,7 @@ final class StoryDocsCliTest extends TestCase
 
         $this->assertSame(0, $result['exit'], $result['output']);
         $figure = static fn (string $png, string $alt, string $caption): string => "<figure style=\"margin:0\">\n"
-            . "<a href=\"screens/contact/{$png}\"><img src=\"screens/contact/{$png}\" alt=\"{$alt}\" width=\"1\" height=\"1\" loading=\"lazy\" "
+            . "<a href=\"screens/contact/{$png}\"><img src=\"screens/contact/{$png}\" alt=\"{$alt}\" width=\"1\" loading=\"lazy\" "
             . "style=\"display:block;width:100%;height:auto;border:1px solid #d9e2ec;border-radius:6px\"></a>\n"
             . "<figcaption><p align=\"center\" style=\"margin:10px 0 0;font-size:15px;color:#52616b\">{$caption}</p></figcaption>\n</figure>\n";
         $transition = static fn (string $rel): string => "<p align=\"center\" style=\"margin:22px 0;font-size:14px;color:#52616b\">↓ {$rel}</p>\n";

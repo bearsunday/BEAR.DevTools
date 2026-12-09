@@ -110,12 +110,11 @@ final class StoryPageRenderer
             $alt = $screen['title'] === null ? $screen['label'] : $screen['label'] . ': ' . $screen['title'];
             $lines[] = '<figure style="margin:0">';
             $lines[] = sprintf(
-                '<a href="%s"><img src="%s" alt="%s" width="%d" height="%d" loading="lazy" style="%s"></a>',
+                '<a href="%s"><img src="%s" alt="%s" width="%d" loading="lazy" style="%s"></a>',
                 $src,
                 $src,
                 $this->html($alt),
                 $screen['width'],
-                $screen['height'],
                 self::SCREEN_IMAGE_STYLE,
             );
             $lines[] = sprintf('<figcaption><p align="center" style="%s">%s</p></figcaption>', self::SCREEN_CAPTION_STYLE, $this->caption($screen));

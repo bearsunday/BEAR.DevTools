@@ -30,7 +30,6 @@ use function unlink;
  * returns to; else, when it succeeded, with the state of that rel; else with its path.
  *
  * @psalm-import-type StoryEntry from StoryDocs
- * @psalm-import-type ImageSize from Types
  * @psalm-import-type LinkedRels from Types
  * @psalm-import-type LoggedScreen from Types
  * @psalm-import-type ScreenFigure from Types
@@ -67,8 +66,8 @@ final class ScreenLog
         }
 
         $screens = $this->htmlLogScreens->screens($entry['htmlLog'], $this->rels($entry['stree']));
-        $sizes = $this->sizes($source, $screens);
-        if ($sizes === null) {
+        $widths = $this->widths($source, $screens);
+        if ($widths === null) {
             $this->notices[] = sprintf('%s: the screenshots in %s do not match the %d screens of its HTML log; run story-screens again.', $slug, $source, count($screens));
 
             return [];
@@ -89,8 +88,7 @@ final class ScreenLog
             $state = $this->state($screen, $linkedPaths);
             $figures[] = [
                 'src' => sprintf('%s/%s/%s', self::SCREENS_DIR, rawurlencode($slug), $name),
-                'width' => $sizes[$i][0],
-                'height' => $sizes[$i][1],
+                'width' => $widths[$i],
                 'label' => $state ?? $screen['path'],
                 'title' => $state === null ? null : $this->alps->title($state),
                 'code' => $screen['code'],
@@ -121,20 +119,20 @@ final class ScreenLog
     }
 
     /**
-     * The width and height of each screenshot, or null unless there is exactly one image per screen
+     * The width of each screenshot, or null unless there is exactly one image per screen
      *
      * @param list<LoggedScreen> $screens
      *
-     * @return list<ImageSize>|null
+     * @return list<int>|null
      */
-    private function sizes(string $source, array $screens): array|null
+    private function widths(string $source, array $screens): array|null
     {
         $files = glob($source . '/*.png');
         if ($files === false || count($files) !== count($screens)) {
             return null;
         }
 
-        $sizes = [];
+        $widths = [];
         foreach ($screens as $screen) {
             $file = $source . '/' . $screen['file'];
             $size = is_file($file) ? getimagesize($file) : false;
@@ -142,10 +140,10 @@ final class ScreenLog
                 return null;
             }
 
-            $sizes[] = [$size[0], $size[1]];
+            $widths[] = $size[0];
         }
 
-        return $sizes;
+        return $widths;
     }
 
     /**
