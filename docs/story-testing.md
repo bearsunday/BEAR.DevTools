@@ -179,7 +179,7 @@ Credential headers (`Authorization`, `Cookie`, `X-Auth-Token`, etc.) are masked 
 
 ## Story Docs (`vendor/bin/story-docs`)
 
-Generate self-contained Markdown Story Docs (`docs/stories/index.md` + `docs/stories/<slug>.md`) that combine each story's metadata (`description`, `flow`, `notes`), optional ALPS diagram links, images and inline embed, approved Semantic Log snapshot (`stree`), and full HTTP logs (API and HTML). See the [live sample Story Docs](stories/index.md) generated from `template/tests/Story/`.
+Generate self-contained Markdown Story Docs (`docs/stories/index.md` + `docs/stories/<slug>.md`) that combine each story's metadata (`description`, `flow`, `notes`), optional ALPS diagram links, images and inline embed, approved Semantic Log snapshot (`stree`), full HTTP logs (API and HTML), and screenshots of the HTML pages. See the [live sample Story Docs](stories/index.md) generated from `template/tests/Story/`.
 
 ```bash
 vendor/bin/phpunit tests/Story/
@@ -219,7 +219,8 @@ When a `Stories` class also defines non-story DataProviders (such as error or up
 | `--golden=<dir>` | `<projectRoot>/tests/Story/golden` | Approved Semantic Log (`.stree.txt`) directory |
 | `--http-log=<dir>` | `<projectRoot>/tests/Http/log/http` | Per-story API HTTP `.log` directory |
 | `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML HTTP `.log` directory |
-| `--alps=<dir>` | `<projectRoot>/docs` | Directory of `alps.svg`, `alps.html` and `alps.<flow>.svg`, shown as images (see below) |
+| `--screen-log=<dir>` | `<projectRoot>/tests/Http/log/screen` | Screenshots taken by `story-screens`, shown at the bottom of each story page (see below) |
+| `--alps=<dir>` | `<projectRoot>/docs` | Directory of `alps.svg`, `alps.html` and `alps.<flow>.svg`, shown as images, and of `alps.json`, which captions the screens (see below) |
 | `--alps-url=<template>` | *(none)* | ALPS diagram URL template with required `{flow}` placeholder |
 | `--alps-embed` | *(off)* | Embed a filtered ALPS diagram `<iframe>` (`embed=1`) on each story page in place of the images (requires `--alps-url`) |
 | `--source-url=<template>` | *(none)* | Link each page under **Flow** on a story page to its resource method, with `{path}` or `{file}` and optional `{line}` |
@@ -268,6 +269,28 @@ vendor/bin/story-docs --alps-url='https://example.github.io/app/alps.html?tag={f
 .markdown-body table:has(a[title="ALPS Diagram"]) th:first-child { width: 60%; }
 .markdown-body table:has(a[title="ALPS Diagram"]) tr:has(> td:first-child > strong:first-child) { background: #f6f8fa; }
 ```
+
+### Screen Log (`vendor/bin/story-screens`)
+
+`vendor/bin/story-screens` takes a screenshot of each screen in the HTML logs with headless Chrome, and `story-docs` stacks them under **Screen Log** at the bottom of each story page, so that a reader can follow the screens a story passes through and what it achieves:
+
+```bash
+vendor/bin/phpunit tests/Story/
+vendor/bin/story-screens
+vendor/bin/story-docs
+```
+
+A screen is an HTML response that the story does not leave by following its `Location`. `story-screens` serves each logged page at its own URL, together with the files in `public/`, so that the pages get their CSS, fonts and images; it does not run the application. It writes `tests/Http/log/screen/<slug>/01.png`, `02.png`, … at 1280×900. `story-docs` copies them to `docs/stories/screens/<slug>/`.
+
+Each screen is captioned with the `id` and `title` of the ALPS state it shows, and each step between two screens with the `title` and `id` of the link the story followed, both read from `alps.json` in `--alps=<dir>`. A screen whose state is not found is captioned with its path, and `story-docs` says so when there is no `alps.json`.
+
+`story-screens` uses the Chrome of `CHROME_PATH`, else Google Chrome or Chromium where it is usually installed or on the `PATH`. Without Chrome it takes nothing and says so. When a story has a different number of screens than screenshots, `story-docs` leaves the Screen Log out of that page and says so. It cannot tell when the screens changed but their number did not, so run `story-screens` again whenever the HTML logs change.
+
+| Option | Default | Description |
+|---|---|---|
+| `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML HTTP `.log` directory |
+| `--screen-log=<dir>` | `<projectRoot>/tests/Http/log/screen` | Where to write `<slug>/<nn>.png` |
+| `--public=<dir>` | `<projectRoot>/public` | Directory served for the CSS, images and scripts of the pages |
 
 ## Golden Snapshots & `story-accept`
 

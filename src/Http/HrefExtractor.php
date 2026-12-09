@@ -31,7 +31,7 @@ final class HrefExtractor
     {
         return $this->halLink($rel, $ro)->href
             ?? $this->anchorHref($rel, $ro->view)
-            ?? $this->linkHeaderLink($rel, $ro->headers)?->href;
+            ?? $this->linkHeaderLink($rel, $ro)?->href;
     }
 
     /** The rel's link and the method it declares, from HAL `_links`, then the HTML links and forms, then the `Link` header */
@@ -39,7 +39,37 @@ final class HrefExtractor
     {
         return $this->halLink($rel, $ro)
             ?? $this->semanticHtmlLink($rel, $ro->view)
-            ?? $this->linkHeaderLink($rel, $ro->headers);
+            ?? $this->linkHeaderLink($rel, $ro);
+    }
+
+    /**
+     * The links of the `Link` header, each with its rel attribute as written
+     *
+     * @return list<LinkHeader>
+     */
+    public function linkHeaders(ResourceObject $ro): array
+    {
+        $header = $this->headerValue($ro->headers, 'Link');
+        $links = $header === null ? false : preg_split('/,\s*(?=<)/', $header);
+        if (! is_array($links)) {
+            return [];
+        }
+
+        $linkHeaders = [];
+        foreach ($links as $link) {
+            if (preg_match('/^\s*<([^>]*)>\s*(.*)$/', $link, $match) !== 1) {
+                continue;
+            }
+
+            $rel = $this->linkHeaderParam($match[2], 'rel');
+            if ($rel === null) {
+                continue;
+            }
+
+            $linkHeaders[] = new LinkHeader($rel, html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5), $this->linkHeaderParam($match[2], 'method') ?? 'get');
+        }
+
+        return $linkHeaders;
     }
 
     /**
@@ -122,30 +152,12 @@ final class HrefExtractor
         return null;
     }
 
-    /** @param array<string, mixed> $headers */
-    private function linkHeaderLink(string $rel, array $headers): LinkHeader|null
+    private function linkHeaderLink(string $rel, ResourceObject $ro): LinkHeader|null
     {
-        $header = $this->headerValue($headers, 'Link');
-        if ($header === null) {
-            return null;
-        }
-
-        $links = preg_split('/,\s*(?=<)/', $header);
-        if (! is_array($links)) {
-            return null;
-        }
-
-        foreach ($links as $link) {
-            if (preg_match('/^\s*<([^>]*)>\s*(.*)$/', $link, $match) !== 1) {
-                continue;
+        foreach ($this->linkHeaders($ro) as $link) {
+            if ($this->containsToken($link->rel, $rel)) {
+                return new LinkHeader($rel, $link->href, $link->method);
             }
-
-            $linkRel = $this->linkHeaderParam($match[2], 'rel');
-            if ($linkRel === null || ! $this->containsToken($linkRel, $rel)) {
-                continue;
-            }
-
-            return new LinkHeader($rel, html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5), $this->linkHeaderParam($match[2], 'method') ?? 'get');
         }
 
         return null;

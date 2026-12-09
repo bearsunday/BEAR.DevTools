@@ -24,6 +24,7 @@ use const ENT_QUOTES;
 /**
  * @psalm-import-type StoryEntry from StoryDocs
  * @psalm-import-type StoryNotes from Types
+ * @psalm-import-type ScreenFigure from Types
  * @internal
  */
 final class StoryPageRenderer
@@ -33,13 +34,17 @@ final class StoryPageRenderer
 
     public function __construct(
         private readonly StoryFlow $flow,
+        private readonly ScreenLogRenderer $screenLog,
         private readonly string|null $alpsUrlTemplate = null,
         private readonly string|null $alpsEmbedUrlTemplate = null,
     ) {
     }
 
-    /** @param StoryEntry $entry */
-    public function render(array $entry, AlpsDiagrams $alps): string
+    /**
+     * @param StoryEntry         $entry
+     * @param list<ScreenFigure> $screens
+     */
+    public function render(array $entry, AlpsDiagrams $alps, array $screens): string
     {
         $lines = [
             '---',
@@ -73,6 +78,8 @@ final class StoryPageRenderer
         if ($entry['htmlLog'] !== null) {
             self::appendDetails($lines, self::DETAILS_CLOSED, sprintf('HTTP Log (HTML, %s)', self::logScale($entry['htmlLog'])), $entry['htmlLog']);
         }
+
+        $lines = [...$lines, ...$this->screenLog->lines($screens)];
 
         return rtrim(implode("\n", $lines)) . "\n";
     }

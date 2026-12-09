@@ -44,6 +44,7 @@ final class StoryDocs
     private readonly string $alpsDir;
     private readonly StoryIndexRenderer $indexRenderer;
     private readonly StoryPageRenderer $pageRenderer;
+    private bool $screensShown = false;
 
     public function __construct(
         string $goldenDir,
@@ -51,6 +52,7 @@ final class StoryDocs
         string $htmlLogDir,
         string $alpsDir,
         SourceUrl $sourceUrl,
+        private readonly ScreenLog $screenLog,
         string|null $alpsUrlTemplate = null,
         string|null $alpsEmbedUrlTemplate = null,
     ) {
@@ -60,7 +62,7 @@ final class StoryDocs
         $this->alpsDir = rtrim($alpsDir, '/\\');
         $flow = new StoryFlow($sourceUrl, new PageIdentity());
         $this->indexRenderer = new StoryIndexRenderer($flow, $alpsUrlTemplate);
-        $this->pageRenderer = new StoryPageRenderer($flow, $alpsUrlTemplate, $alpsEmbedUrlTemplate);
+        $this->pageRenderer = new StoryPageRenderer($flow, new ScreenLogRenderer(), $alpsUrlTemplate, $alpsEmbedUrlTemplate);
     }
 
     /**
@@ -83,11 +85,24 @@ final class StoryDocs
         $this->writeFile($target . '/index.md', $this->indexRenderer->render($entries, $alps));
         foreach ($entries as $entry) {
             $file = $entry['slug'] . '.md';
-            $this->writeFile($target . '/' . $file, $this->pageRenderer->render($entry, $alps));
+            $screens = $this->screenLog->figures($entry, $target);
+            $this->screensShown = $this->screensShown || $screens !== [];
+            $this->writeFile($target . '/' . $file, $this->pageRenderer->render($entry, $alps, $screens));
             $generated[] = $file;
         }
 
         return $generated;
+    }
+
+    /** @return list<string> what generate() could not show in the screen logs, and why */
+    public function notices(): array
+    {
+        $notices = $this->screenLog->notices();
+        if ($this->screensShown && ! is_file($this->alpsDir . '/alps.json')) {
+            $notices[] = sprintf('no alps.json in %s, so the screens are captioned with their paths; set --alps=<dir>.', $this->alpsDir);
+        }
+
+        return $notices;
     }
 
     /**

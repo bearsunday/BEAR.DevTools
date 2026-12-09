@@ -14,6 +14,7 @@ use RecursiveIteratorIterator;
 use ReflectionMethod;
 use SplFileInfo;
 
+use function base64_decode;
 use function bin2hex;
 use function dirname;
 use function escapeshellarg;
@@ -22,6 +23,7 @@ use function file_get_contents;
 use function file_put_contents;
 use function implode;
 use function is_dir;
+use function json_encode;
 use function mkdir;
 use function random_bytes;
 use function rawurlencode;
@@ -35,10 +37,13 @@ use function sys_get_temp_dir;
 use function unlink;
 use function var_export;
 
+use const JSON_THROW_ON_ERROR;
 use const PHP_BINARY;
 
 final class StoryDocsCliTest extends TestCase
 {
+    private const ONE_PIXEL_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
     private string $tempDir = '';
 
     protected function setUp(): void
@@ -1062,6 +1067,104 @@ final class StoryDocsCliTest extends TestCase
             "**Flow**\n\n[/](src/Resource/Page/Index.php#L7)<br>\n[/item](src/Resource/Page/Item.php#L5)<br>\n/next<br>\n[/edit](lib/Form.php#L7)<br>\n[/save](src/Resource/Page/Save.php#L5)<br>\n[/done](src/Resource/Page/Done.php#L5)\n",
             (string) file_get_contents($project . '/docs/stories/proxy.md'),
         );
+    }
+
+    public function testShowsTheScreenLogAtTheBottomOfTheStoryPage(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $htmlLogDir = $this->tempDir . '/log/html';
+        $screenDir = $this->tempDir . '/log/screen/contact';
+        $alpsDir = $this->tempDir . '/docs';
+        $outDir = $alpsDir . '/stories';
+        foreach ([$goldenDir, $htmlLogDir, $screenDir, $alpsDir] as $dir) {
+            mkdir($dir, 0777, true);
+        }
+
+        file_put_contents($alpsDir . '/alps.json', json_encode([
+            'alps' => [
+                'descriptor' => [
+                    ['id' => 'Top', 'title' => 'Top page'],
+                    ['id' => 'Contact', 'title' => 'Contact form'],
+                    ['id' => 'Done', 'title' => 'Thanks'],
+                    ['id' => 'goTop', 'type' => 'safe', 'rt' => '#Top'],
+                    ['id' => 'goContact', 'type' => 'safe', 'rt' => '#Contact', 'title' => 'See the contact form'],
+                    ['id' => 'doSubmit', 'type' => 'unsafe', 'rt' => '#Done', 'title' => 'Send it'],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR));
+        file_put_contents(
+            $goldenDir . '/contact.stree.txt',
+            "link_request get 'page://self/index#link=self:goContact,self:doSubmit,self:doSubmit'\n"
+            . "├── links[0]: self:goContact\n├── links[1]: self:doSubmit\n├── links[2]: self:doSubmit\n└── close link_response\n",
+        );
+        $html = static fn (string $command, string $status, string $headers, string $h1): string => "{$command}\n\nHTTP/1.1 {$status}\n{$headers}Content-Type: text/html; charset=utf-8\n\n<html><body><h1>{$h1}</h1></body></html>\n\n";
+        file_put_contents(
+            $htmlLogDir . '/contact.log',
+            $html("curl -s -i 'http://127.0.0.1:8080/'", '200 OK', "Link: </contact>; rel=\"goContact\"; method=\"get\"\n", 'Top')
+            . $html("curl -s -i 'http://127.0.0.1:8080/contact'", '200 OK', "Link: </>; rel=\"goTop\"; method=\"get\"\n", 'Contact')
+            . $html("curl -s -i -X 'POST' -d '{}' 'http://127.0.0.1:8080/contact'", '400 Bad Request', '', 'Contact again')
+            . $html("curl -s -i -X 'POST' -d '{}' 'http://127.0.0.1:8080/contact'", '303 See Other', "Location: /done\n", '')
+            . $html("curl -s -i 'http://127.0.0.1:8080/done'", '200 OK', '', 'Done'),
+        );
+        foreach (['01.png', '02.png', '03.png', '04.png'] as $png) {
+            file_put_contents($screenDir . '/' . $png, (string) base64_decode(self::ONE_PIXEL_PNG, true));
+        }
+
+        $args = ['--out=' . $outDir, '--golden=' . $goldenDir, '--html-log=' . $htmlLogDir, '--screen-log=' . $this->tempDir . '/log/screen', '--alps=' . $alpsDir];
+        $result = $this->runCli($args);
+
+        $this->assertSame(0, $result['exit'], $result['output']);
+        $figure = static fn (string $png, string $alt, string $caption): string => "<figure style=\"margin:0\">\n"
+            . "<a href=\"screens/contact/{$png}\"><img src=\"screens/contact/{$png}\" alt=\"{$alt}\" width=\"1\" loading=\"lazy\" "
+            . "style=\"display:block;width:100%;height:auto;border:1px solid #d9e2ec;border-radius:6px\"></a>\n"
+            . "<figcaption><p align=\"center\" style=\"margin:10px 0 0;font-size:15px;color:#52616b\">{$caption}</p></figcaption>\n</figure>\n";
+        $transition = static fn (string $rel): string => "<p align=\"center\" style=\"margin:22px 0;font-size:14px;color:#52616b\">↓ {$rel}</p>\n";
+        $this->assertStringEndsWith(
+            "</details>\n\n<details open><summary>Screen Log (4 screens)</summary>\n<div style=\"margin-top:16px\">\n"
+            . $figure('01.png', 'Top: Top page', '<code>Top</code>: Top page')
+            . $transition('See the contact form <code>goContact</code>')
+            . $figure('02.png', 'Contact: Contact form', '<code>Contact</code>: Contact form')
+            . $transition('Send it <code>doSubmit</code>')
+            . $figure('03.png', 'Contact: Contact form', '<code>Contact</code>: Contact form <code>400</code>')
+            . $transition('Send it <code>doSubmit</code>')
+            . $figure('04.png', 'Done: Thanks', '<code>Done</code>: Thanks')
+            . "</div>\n</details>\n",
+            (string) file_get_contents($outDir . '/contact.md'),
+        );
+        $this->assertFileExists($outDir . '/screens/contact/04.png');
+
+        unlink($screenDir . '/04.png');
+        $mismatch = $this->runCli($args);
+
+        $this->assertSame(0, $mismatch['exit'], $mismatch['output']);
+        $this->assertStringContainsString('contact: the screenshots in ' . $this->tempDir . '/log/screen/contact do not match the 4 screens of its HTML log', $mismatch['output']);
+        $this->assertStringNotContainsString('Screen Log', (string) file_get_contents($outDir . '/contact.md'));
+        $this->assertFileDoesNotExist($outDir . '/screens/contact/01.png');
+
+        file_put_contents($screenDir . '/04.png', (string) base64_decode(self::ONE_PIXEL_PNG, true));
+        unlink($alpsDir . '/alps.json');
+        $noAlps = $this->runCli($args);
+
+        $this->assertSame(0, $noAlps['exit'], $noAlps['output']);
+        $this->assertStringContainsString('story-docs: no alps.json in ' . $alpsDir . ', so the screens are captioned with their paths; set --alps=<dir>.', $noAlps['output']);
+        $this->assertStringContainsString('<code>/done</code>', (string) file_get_contents($outDir . '/contact.md'));
+    }
+
+    public function testRefusesAScreenLogInTheScreensDirectoryItRewrites(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $outDir = $this->tempDir . '/docs/stories';
+        $screenDir = $outDir . '/screens/contact';
+        mkdir($goldenDir, 0777, true);
+        mkdir($screenDir, 0777, true);
+        file_put_contents($goldenDir . '/contact.stree.txt', "link_request get 'page://self/index'\n└── close link_response\n");
+        file_put_contents($screenDir . '/01.png', (string) base64_decode(self::ONE_PIXEL_PNG, true));
+
+        $result = $this->runCli(['--out=' . $outDir, '--golden=' . $goldenDir, '--screen-log=' . $outDir . '/screens/']);
+
+        $this->assertSame(1, $result['exit'], $result['output']);
+        $this->assertStringContainsString('story-docs: --screen-log must not be the screens directory of --out', $result['output']);
+        $this->assertFileExists($screenDir . '/01.png');
     }
 
     /**

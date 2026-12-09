@@ -64,6 +64,8 @@ When a golden snapshot is missing or differs, `assertStory()` writes the receive
 vendor/bin/story-accept           # promote all received snapshots
 vendor/bin/story-accept cart      # promote matching snapshots only
 
+vendor/bin/story-screens          # screenshots of the HTML pages, with headless Chrome
+
 vendor/bin/story-docs \
   --alps-url='https://example.github.io/app/alps.html?tag={flow}&tagOnly=1&label=title' \
   --alps-embed
