@@ -207,7 +207,7 @@ In `Stories.php`, specify only the ALPS flow tag ID (`'flow' => 'flow-checkout'`
 ],
 ```
 
-`'notes'` holds anything else a reader of the story page should know, such as the role the story runs as or a help page. It maps names to Markdown strings, and `story-docs` lists them under **Notes** below the description. The test does not check them. On PHPUnit 10.5, also declare `array $notes = []` after `$flow`, and set `description` and `flow` before `notes`.
+`'notes'` holds anything else a reader of the story page should know, such as the role the story runs as or a help page. It maps names to one-line Markdown strings, and `story-docs` lists them under **Notes** below the description. The test does not check them. When `testStory()` declares the metadata parameters explicitly instead of `...$meta`, also declare `array $notes = []` after `$flow`; otherwise a row with `notes` fails with "Unknown named parameter $notes". On PHPUnit 10.5, also set `description` and `flow` before `notes`.
 
 When a `Stories` class also defines non-story DataProviders (such as error or upload fixtures), select the story provider method(s) explicitly with `--method=followable` (or comma-separated `--method=followable,persisted`).
 
