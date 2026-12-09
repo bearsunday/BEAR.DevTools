@@ -164,6 +164,12 @@ if ($sourceUrl !== null && ! str_contains($sourceUrl, '{path}') && ! str_contain
     exit(1);
 }
 
+$outScreens = realpath(rtrim($outDir, '/\\') . '/screens');
+if ($outScreens !== false && $outScreens === realpath($screenLogDir)) {
+    fwrite(STDERR, "story-docs: --screen-log must not be the screens directory of --out, which story-docs rewrites.\n");
+    exit(1);
+}
+
 $alpsEmbedUrl = null;
 if ($alpsEmbed && $alpsUrl !== null) {
     [$beforeFragment, $fragment] = array_pad(explode('#', $alpsUrl, 2), 2, null);

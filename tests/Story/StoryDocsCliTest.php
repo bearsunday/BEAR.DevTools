@@ -1150,6 +1150,23 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString('<code>/done</code>', (string) file_get_contents($outDir . '/contact.md'));
     }
 
+    public function testRefusesAScreenLogInTheScreensDirectoryItRewrites(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $outDir = $this->tempDir . '/docs/stories';
+        $screenDir = $outDir . '/screens/contact';
+        mkdir($goldenDir, 0777, true);
+        mkdir($screenDir, 0777, true);
+        file_put_contents($goldenDir . '/contact.stree.txt', "link_request get 'page://self/index'\n└── close link_response\n");
+        file_put_contents($screenDir . '/01.png', (string) base64_decode(self::ONE_PIXEL_PNG, true));
+
+        $result = $this->runCli(['--out=' . $outDir, '--golden=' . $goldenDir, '--screen-log=' . $outDir . '/screens/']);
+
+        $this->assertSame(1, $result['exit'], $result['output']);
+        $this->assertStringContainsString('story-docs: --screen-log must not be the screens directory of --out', $result['output']);
+        $this->assertFileExists($screenDir . '/01.png');
+    }
+
     /**
      * @param list<string> $args
      *
