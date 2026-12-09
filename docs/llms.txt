@@ -120,6 +120,9 @@ cat tests/Http/log/http/<slug>.log
 # Promote reviewed snapshots into tests/Story/golden/
 vendor/bin/story-accept [filter]
 
+# Screenshot each HTML screen with headless Chrome into tests/Http/log/screen/<slug>/<nn>.png
+vendor/bin/story-screens
+
 # Generate Markdown Story Docs (docs/stories/index.md + <slug>.md)
 vendor/bin/story-docs [--alps-url='https://.../alps.html?tag={flow}&tagOnly=1' --alps-embed]
 # Shows docs/alps.svg on the index and docs/alps.<flow>.svg on each story page (--alps=<dir> for another directory)
@@ -138,7 +141,8 @@ vendor/bin/story-docs --alps-url='https://.../alps.html?tag={flow}&tagOnly=1'
 ```
 bin/
 ├── story-accept       # CLI to promote received story snapshots into tests/Story/golden/
-└── story-docs         # CLI to generate Markdown Story Docs (stree + HTTP/HTML logs + ALPS links/embed)
+├── story-docs         # CLI to generate Markdown Story Docs (stree + HTTP/HTML logs + ALPS links/embed + screen log)
+└── story-screens      # CLI to screenshot each HTML screen of the stories with headless Chrome
 docs/
 ├── index.md           # Documentation index
 ├── story-testing.md   # Story testing, HTML stories, HTTP logs, story-accept, and story-docs guide

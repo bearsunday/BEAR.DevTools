@@ -92,9 +92,14 @@ src/
 │   ├── Exception/             # InvalidStoryNameException, StoryException
 │   └── Internal/
 │       ├── AlpsDiagrams.php       # The asd diagrams in the --alps directory, as URLs from the story pages (internal)
+│       ├── AlpsProfile.php        # The titles and return states of the descriptors in alps.json (internal)
 │       ├── DeclaredClasses.php    # Extracts declared class names from a PHP file via tokenizer (internal)
 │       ├── GoldenFiles.php        # Manages golden/received *.stree.txt files and log slugs (internal)
+│       ├── HeadlessChrome.php     # Screenshots a page with headless Chrome for story-screens (internal)
+│       ├── HtmlLogScreens.php     # The screens of an HTML log: HTML responses the story does not redirect from (internal)
 │       ├── PageIdentity.php       # When two requests show one page of a Flow (internal)
+│       ├── ScreenLog.php          # Copies the screenshots of a story next to its page and captions them (internal)
+│       ├── screen-router.php      # Router story-screens serves a logged page and public/ with (internal)
 │       ├── SourceUrl.php          # The --source-url link of the resource method a request runs (internal)
 │       ├── StoryDocs.php          # Orchestrates docs/stories/index.md + <slug>.md generation (internal)
 │       ├── StoryFlow.php          # The pages a story passes through, one Markdown line each (internal)
