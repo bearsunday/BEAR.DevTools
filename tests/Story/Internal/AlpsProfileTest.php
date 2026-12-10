@@ -34,6 +34,7 @@ final class AlpsProfileTest extends TestCase
                     ],
                     ['id' => 'Contact', 'title' => 'Contact form'],
                     ['id' => 'doSubmit', 'type' => 'unsafe', 'rt' => 'Done'],
+                    ['id' => 'doUpdate', 'type' => 'idempotent'],
                     ['id' => 'Contact', 'title' => 'Shadowed'],
                 ],
             ],
@@ -75,6 +76,11 @@ final class AlpsProfileTest extends TestCase
         $this->assertNull($alps->returnState('Top'));
     }
 
+    public function testTransitionsAreTheSafeUnsafeAndIdempotentDescriptors(): void
+    {
+        $this->assertSame(['goContact', 'doSubmit', 'doUpdate'], (new AlpsProfile($this->file))->transitions());
+    }
+
     public function testMissingProfileHasNoDescriptors(): void
     {
         $alps = new AlpsProfile($this->file . '.missing');
@@ -82,5 +88,6 @@ final class AlpsProfileTest extends TestCase
         $this->assertFalse($alps->describes('Top'));
         $this->assertNull($alps->title('Top'));
         $this->assertNull($alps->returnState('goContact'));
+        $this->assertSame([], $alps->transitions());
     }
 }

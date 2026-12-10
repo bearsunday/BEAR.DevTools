@@ -222,7 +222,7 @@ When a `Stories` class also defines non-story DataProviders (such as error or up
 | `--http-log=<dir>` | `<projectRoot>/tests/Http/log/http` | Per-story API HTTP `.log` directory |
 | `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML HTTP `.log` directory |
 | `--screen-log=<dir>` | `<projectRoot>/tests/Http/log/screen` | Screenshots taken by `story-screens`, shown at the bottom of each story page (see below) |
-| `--alps=<dir>` | `<projectRoot>/docs` | Directory of `alps.svg`, `alps.html` and `alps.<flow>.svg`, shown as images, and of `alps.json`, which captions the screens (see below) |
+| `--alps=<dir>` | `<projectRoot>/docs` | Directory of `alps.svg`, `alps.html` and `alps.<flow>.svg`, shown as images, and of `alps.json`, which captions the screens and lists the transitions no story follows (see below) |
 | `--alps-url=<template>` | *(none)* | ALPS diagram URL template with required `{flow}` placeholder |
 | `--alps-embed` | *(off)* | Embed a filtered ALPS diagram `<iframe>` (`embed=1`) on each story page in place of the images (requires `--alps-url`) |
 | `--source-url=<template>` | *(none)* | Link each page under **Flow** on a story page to its resource method, with `{path}` or `{file}` and optional `{line}` |
@@ -265,6 +265,8 @@ asd -f svg docs/alps.json
 asd -f svg --tag flow-checkout -o docs/alps.flow-checkout.svg docs/alps.json
 vendor/bin/story-docs --alps-url='https://example.github.io/app/alps.html?tag={flow}&tagOnly=1'
 ```
+
+With `alps.json` there, the index ends with Unfollowed Transitions: the `safe`, `unsafe` and `idempotent` descriptors that no approved snapshot follows. A story that stops at a response of 400 or more follows its links up to that response, and a row without a snapshot follows none.
 
 `index.md` is plain GFM, so column widths come from your layout. To fit the index of a `--alps-url` run to the screen with a wider Story column and to shade the flow rows, add:
 

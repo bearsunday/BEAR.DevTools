@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story\Internal;
 
+use function array_filter;
+use function array_values;
 use function count;
 use function implode;
 use function rawurlencode;
@@ -20,6 +22,8 @@ final class StoryIndexRenderer
 {
     public function __construct(
         private readonly StoryFlow $flow,
+        private readonly AlpsProfile $profile,
+        private readonly FollowedLinks $followedLinks,
         private readonly string|null $alpsUrlTemplate = null,
     ) {
     }
@@ -56,7 +60,40 @@ final class StoryIndexRenderer
             $this->appendStoryRows($lines, $groups['untagged']);
         }
 
+        $this->appendUnfollowed($lines, $entries, $alps);
+
         return implode("\n", $lines) . "\n";
+    }
+
+    /**
+     * @param list<string>     $lines
+     * @param list<StoryEntry> $entries
+     */
+    private function appendUnfollowed(array &$lines, array $entries, AlpsDiagrams $alps): void
+    {
+        $transitions = $this->profile->transitions();
+        if ($transitions === []) {
+            return;
+        }
+
+        $followed = [];
+        foreach ($entries as $entry) {
+            foreach ($this->followedLinks->rels((string) $entry['stree']) as $rel) {
+                $followed[$rel] = true;
+            }
+        }
+
+        $unfollowed = array_values(array_filter($transitions, static fn (string $id): bool => ! isset($followed[$id])));
+        $lines[] = '';
+        $lines[] = sprintf('## Unfollowed Transitions (%d)', count($unfollowed));
+        $lines[] = '';
+        $html = $alps->html();
+        foreach ($unfollowed as $id) {
+            $code = '`' . $id . '`';
+            $item = $html === null ? $code : sprintf('[%s](%s#%s)', $code, $html, rawurlencode($id));
+            $title = $this->profile->title($id);
+            $lines[] = '- ' . $item . ($title === null ? '' : ' ' . $this->escapeCell($title));
+        }
     }
 
     /** @param list<string> $lines */

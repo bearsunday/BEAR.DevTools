@@ -53,6 +53,7 @@ final class StoryDocs
         string $alpsDir,
         SourceUrl $sourceUrl,
         private readonly ScreenLog $screenLog,
+        AlpsProfile $alpsProfile,
         string|null $alpsUrlTemplate = null,
         string|null $alpsEmbedUrlTemplate = null,
     ) {
@@ -61,7 +62,7 @@ final class StoryDocs
         $this->htmlLogDir = rtrim($htmlLogDir, '/\\');
         $this->alpsDir = rtrim($alpsDir, '/\\');
         $flow = new StoryFlow($sourceUrl, new PageIdentity());
-        $this->indexRenderer = new StoryIndexRenderer($flow, $alpsUrlTemplate);
+        $this->indexRenderer = new StoryIndexRenderer($flow, $alpsProfile, new FollowedLinks(), $alpsUrlTemplate);
         $this->pageRenderer = new StoryPageRenderer($flow, new ScreenLogRenderer(), $alpsUrlTemplate, $alpsEmbedUrlTemplate);
     }
 

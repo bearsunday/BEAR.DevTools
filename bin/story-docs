@@ -181,12 +181,13 @@ if ($alpsEmbed && $alpsUrl !== null) {
 }
 
 $resolvedStories = $storiesExplicit || is_file($storiesFile) ? $storiesFile : null;
+$alpsProfile = new AlpsProfile(rtrim($alpsDir, '/\\') . '/alps.json');
 $screenLog = new ScreenLog(
     rtrim($screenLogDir, '/\\'),
     new HtmlLogScreens(new CreateResponse(), new HrefExtractor()),
-    new AlpsProfile(rtrim($alpsDir, '/\\') . '/alps.json'),
+    $alpsProfile,
 );
-$docs = new StoryDocs($goldenDir, $httpLogDir, $htmlLogDir, $alpsDir, new SourceUrl($sourceUrl, $projectRoot, $vendorDir), $screenLog, $alpsUrl, $alpsEmbedUrl);
+$docs = new StoryDocs($goldenDir, $httpLogDir, $htmlLogDir, $alpsDir, new SourceUrl($sourceUrl, $projectRoot, $vendorDir), $screenLog, $alpsProfile, $alpsUrl, $alpsEmbedUrl);
 
 try {
     $generated = $docs->generate($outDir, $resolvedStories, $methods);

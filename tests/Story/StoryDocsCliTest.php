@@ -299,6 +299,45 @@ final class StoryDocsCliTest extends TestCase
         $this->assertStringContainsString("# Story Docs\n\nStory (1)", (string) file_get_contents($outDir . '/index.md'));
     }
 
+    public function testListsTheTransitionsNoGoldenFollows(): void
+    {
+        $goldenDir = $this->tempDir . '/golden';
+        $alpsDir = $this->tempDir . '/docs';
+        $outDir = $alpsDir . '/stories';
+        mkdir($goldenDir, 0777, true);
+        mkdir($alpsDir, 0777, true);
+        file_put_contents($alpsDir . '/alps.json', json_encode([
+            'alps' => [
+                'descriptor' => [
+                    ['id' => 'Item', 'title' => 'Item page'],
+                    ['id' => 'goItem', 'type' => 'safe', 'rt' => '#Item'],
+                    ['id' => 'doBuy', 'type' => 'unsafe', 'rt' => '#Item'],
+                    ['id' => 'goTop', 'type' => 'safe', 'rt' => '#Item', 'title' => "Back to\nthe top"],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR));
+        $response = static fn (string $method, string $uri, int $code): string => "├── resource_request {$method} '{$uri}'\n│   └── close resource_response\n│       ├── code: {$code}\n";
+        file_put_contents(
+            $goldenDir . '/sold-out.stree.txt',
+            "link_request get 'page://self/index#link=self:goItem,self:doBuy,self:goTop'\n"
+            . "├── links[0]: self:goItem\n├── links[1]: self:doBuy\n├── links[2]: self:goTop\n"
+            . $response('get', 'page://self/index', 200) . $response('get', 'page://self/item', 200) . $response('post', 'page://self/item', 409)
+            . "└── close link_response\n    ├── code: 409\n",
+        );
+        $args = ['--out=' . $outDir, '--golden=' . $goldenDir, '--alps=' . $alpsDir];
+
+        $plain = $this->runCli($args);
+
+        $this->assertSame(0, $plain['exit'], $plain['output']);
+        $this->assertStringEndsWith("\n\n## Unfollowed Transitions (1)\n\n- `goTop` Back to the top\n", (string) file_get_contents($outDir . '/index.md'));
+
+        file_put_contents($alpsDir . '/alps.html', '');
+        $linked = $this->runCli($args);
+
+        $this->assertSame(0, $linked['exit'], $linked['output']);
+        $this->assertStringEndsWith("\n- [`goTop`](../alps.html#goTop) Back to the top\n", (string) file_get_contents($outDir . '/index.md'));
+    }
+
     public function testListsNotesUnderTheDescription(): void
     {
         $goldenDir = $this->tempDir . '/golden';
