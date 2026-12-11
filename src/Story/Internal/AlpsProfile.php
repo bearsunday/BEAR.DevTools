@@ -25,7 +25,7 @@ final class AlpsProfile
 {
     private const TRANSITION_TYPES = ['safe', 'unsafe', 'idempotent'];
 
-    /** @var array<string, AlpsDescriptor> */
+    /** @var array<array-key, AlpsDescriptor> PHP turns a numeric id into an int key */
     private array $descriptors = [];
 
     public function __construct(string $file)
@@ -58,7 +58,7 @@ final class AlpsProfile
                 continue;
             }
 
-            $transitions[] = $id;
+            $transitions[] = (string) $id;
         }
 
         return $transitions;

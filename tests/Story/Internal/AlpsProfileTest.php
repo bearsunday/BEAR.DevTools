@@ -36,6 +36,7 @@ final class AlpsProfileTest extends TestCase
                     ['id' => 'doSubmit', 'type' => 'unsafe', 'rt' => 'Done'],
                     ['id' => 'doUpdate', 'type' => 'idempotent'],
                     ['id' => 'Contact', 'title' => 'Shadowed'],
+                    ['id' => '123', 'type' => 'safe'],
                 ],
             ],
         ], JSON_THROW_ON_ERROR));
@@ -78,7 +79,7 @@ final class AlpsProfileTest extends TestCase
 
     public function testTransitionsAreTheSafeUnsafeAndIdempotentDescriptors(): void
     {
-        $this->assertSame(['goContact', 'doSubmit', 'doUpdate'], (new AlpsProfile($this->file))->transitions());
+        $this->assertSame(['goContact', 'doSubmit', 'doUpdate', '123'], (new AlpsProfile($this->file))->transitions());
     }
 
     public function testMissingProfileHasNoDescriptors(): void
