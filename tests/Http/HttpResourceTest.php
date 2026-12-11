@@ -296,6 +296,15 @@ class HttpResourceTest extends TestCase
         $resource->get('/uncaught');
     }
 
+    public function testLineOfAPhpErrorStartingWithABracketIsKept(): void
+    {
+        $resource = HttpResource::create(__DIR__ . '/php-error.php', __DIR__ . '/log');
+
+        $this->expectException(PhpErrorException::class);
+        $this->expectExceptionMessageMatches('#PHP Warning:  first\R\[context\] detail in .+php-error\.php on line \d+\z#');
+        $resource->get('/bracket');
+    }
+
     public function testLargePhpErrorOfTheServerThrows(): void
     {
         $resource = HttpResource::create(__DIR__ . '/php-error.php', __DIR__ . '/log');

@@ -25,8 +25,8 @@ final class LocalServer
     /** PHP errors go to the server log, where failOnPhpErrorsSince() looks for them */
     private const LOG_PHP_ERRORS = ['log_errors' => '1', 'error_log' => ''];
 
-    /** The start of a server log line: the worker's pid with PHP_CLI_SERVER_WORKERS, then the timestamp */
-    private const LOG_LINE = '(?:\[\d+\] )?\[[^\]\r\n]+\] ';
+    /** The start of a server log line: the worker's pid with PHP_CLI_SERVER_WORKERS, then the asctime() timestamp */
+    private const LOG_LINE = '(?:\[\d+\] )?\[[A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2} \d{4}\] ';
 
     /** A warning, notice or fatal error the server logs, up to the next log line; deprecations are left out */
     private const PHP_ERROR = '/^' . self::LOG_LINE . '(PHP (?:Fatal error|Recoverable fatal error|Parse error|Warning|Notice):  [^\r\n]*+(?:[\r\n]++(?!' . self::LOG_LINE . ')[^\r\n]++)*+)/m';
