@@ -266,7 +266,7 @@ asd -f svg --tag flow-checkout -o docs/alps.flow-checkout.svg docs/alps.json
 vendor/bin/story-docs --alps-url='https://example.github.io/app/alps.html?tag={flow}&tagOnly=1'
 ```
 
-With `alps.json` there, the index ends with Unfollowed Transitions: the `safe`, `unsafe` and `idempotent` descriptors that no approved snapshot follows. A story follows its `self:` and `new:` links only when it ends at a response below 400; one that ends at 400 or more or in an exception follows none, and neither does a row without a snapshot.
+With `alps.json` there, the index ends with Unfollowed Transitions: the `safe`, `unsafe` and `idempotent` descriptors that no approved snapshot follows. Each `#link=` request follows its `self:` and `new:` links only when it ends at a response below 400; one that ends at 400 or more or in an exception follows none, and neither does a row without a snapshot.
 
 `index.md` is plain GFM, so column widths come from your layout. To fit the index of a `--alps-url` run to the screen with a wider Story column and to shade the flow rows, add:
 
