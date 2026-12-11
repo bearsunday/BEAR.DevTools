@@ -25,11 +25,11 @@ final class LocalServer
     /** PHP errors go to the server log, where failOnPhpErrorsSince() looks for them */
     private const LOG_PHP_ERRORS = ['log_errors' => '1', 'error_log' => ''];
 
-    /**
-     * A warning, notice or fatal error the server logs; deprecations are left out.
-     * With PHP_CLI_SERVER_WORKERS each line starts with the worker's pid, before the timestamp.
-     */
-    private const PHP_ERROR = '/^(?:\[\d+\] )?\[[^\]\r\n]+\] (PHP (?:Fatal error|Recoverable fatal error|Parse error|Warning|Notice):  [^\r\n]*)/m';
+    /** The start of a server log line: the worker's pid with PHP_CLI_SERVER_WORKERS, then the timestamp */
+    private const LOG_LINE = '(?:\[\d+\] )?\[[^\]\r\n]+\] ';
+
+    /** A warning, notice or fatal error the server logs, up to the next log line; deprecations are left out */
+    private const PHP_ERROR = '/^' . self::LOG_LINE . '(PHP (?:Fatal error|Recoverable fatal error|Parse error|Warning|Notice):  .*?)(?=\R' . self::LOG_LINE . '|\R?\z)/ms';
 
     /** @var array<string, self> */
     private static array $servers = [];

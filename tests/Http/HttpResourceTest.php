@@ -287,6 +287,15 @@ class HttpResourceTest extends TestCase
         $this->assertSame(200, $resource->get('/')->code, 'the warning is not reported again');
     }
 
+    public function testUncaughtExceptionOfTheServerThrowsWithItsTrace(): void
+    {
+        $resource = HttpResource::create(__DIR__ . '/php-error.php', __DIR__ . '/log');
+
+        $this->expectException(PhpErrorException::class);
+        $this->expectExceptionMessageMatches('#PHP Fatal error:  Uncaught RuntimeException: uncaught in .+php-error\.php:\d+\RStack trace:#');
+        $resource->get('/uncaught');
+    }
+
     public function testDeprecationOfTheServerIsNotReported(): void
     {
         $resource = HttpResource::create(__DIR__ . '/php-error.php', __DIR__ . '/log');
