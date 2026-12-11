@@ -324,12 +324,18 @@ final class StoryDocsCliTest extends TestCase
             . $response('get', 'page://self/index', 200) . $response('get', 'page://self/item', 200) . $response('post', 'page://self/item', 409)
             . "└── close link_response\n    ├── code: 409\n",
         );
+        file_put_contents(
+            $goldenDir . '/browse.stree.txt',
+            "link_request get 'page://self/index#link=self:goItem'\n├── links[0]: self:goItem\n"
+            . $response('get', 'page://self/index', 200) . $response('get', 'page://self/item', 200)
+            . "└── close link_response\n    ├── code: 200\n",
+        );
         $args = ['--out=' . $outDir, '--golden=' . $goldenDir, '--alps=' . $alpsDir];
 
         $plain = $this->runCli($args);
 
         $this->assertSame(0, $plain['exit'], $plain['output']);
-        $this->assertStringEndsWith("\n\n## Unfollowed Transitions (1)\n\n- `goTop` Back to the top\n", (string) file_get_contents($outDir . '/index.md'));
+        $this->assertStringEndsWith("\n\n## Unfollowed Transitions (2)\n\n- `doBuy`\n- `goTop` Back to the top\n", (string) file_get_contents($outDir . '/index.md'));
 
         file_put_contents($alpsDir . '/alps.html', '');
         $linked = $this->runCli($args);
