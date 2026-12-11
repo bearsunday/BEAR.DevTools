@@ -38,6 +38,13 @@ final class Stories
 }
 ```
 
+Separate the links with commas. When a link takes a query, build it with `http_build_query()`, so that values with spaces, commas or non-ASCII characters stay intact:
+
+```php
+'uri' => 'page://self/#link=self:goProductList?' . http_build_query(['keyword' => 'サンプル 商品'])
+    . ',self:goProduct?' . http_build_query(['productCode' => 'sample-001']),
+```
+
 Run the stories in process with `StoryResource` (which follows `#[Link]`-declared methods and records every step into a `SemanticLogger`):
 
 ```php
