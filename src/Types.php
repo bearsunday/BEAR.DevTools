@@ -16,7 +16,7 @@ use CURLFile;
  * @psalm-type FlowPage = array{path: string, uri: string|null, method: string|null}
  * @psalm-type FlowRoute = array{start: list<FlowPage>, middle: list<FlowPage>, end: list<FlowPage>, code: int|null}
  * @psalm-type StoryNotes = array<string, string>
- * @psalm-type AlpsDescriptor = array{title: string|null, rt: string|null}
+ * @psalm-type AlpsDescriptor = array{title: string|null, rt: string|null, type: string|null}
  * @psalm-type LinkedRels = array<string, non-empty-list<string>>
  * @psalm-type LoggedRequest = array{method: string, path: string, ro: ResourceObject}
  * @psalm-type LoggedScreen = array{file: string, path: string, code: int, html: string, rel: string|null}

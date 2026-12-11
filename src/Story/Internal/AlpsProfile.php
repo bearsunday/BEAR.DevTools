@@ -7,6 +7,7 @@ namespace BEAR\Dev\Story\Internal;
 use BEAR\Dev\Types;
 
 use function file_get_contents;
+use function in_array;
 use function is_array;
 use function is_file;
 use function is_string;
@@ -15,14 +16,16 @@ use function strrchr;
 use function substr;
 
 /**
- * The titles and return states of the descriptors of an ALPS JSON profile; none when the file is missing or unreadable
+ * The titles, types and return states of the descriptors of an ALPS JSON profile; none when the file is missing or unreadable
  *
  * @psalm-import-type AlpsDescriptor from Types
  * @internal
  */
 final class AlpsProfile
 {
-    /** @var array<string, AlpsDescriptor> */
+    private const TRANSITION_TYPES = ['safe', 'unsafe', 'idempotent'];
+
+    /** @var array<array-key, AlpsDescriptor> PHP turns a numeric id into an int key */
     private array $descriptors = [];
 
     public function __construct(string $file)
@@ -44,6 +47,21 @@ final class AlpsProfile
     public function title(string $id): string|null
     {
         return $this->descriptors[$id]['title'] ?? null;
+    }
+
+    /** @return list<string> */
+    public function transitions(): array
+    {
+        $transitions = [];
+        foreach ($this->descriptors as $id => $descriptor) {
+            if (! in_array($descriptor['type'], self::TRANSITION_TYPES, true)) {
+                continue;
+            }
+
+            $transitions[] = (string) $id;
+        }
+
+        return $transitions;
     }
 
     /** The id of the state a transition returns to */
@@ -73,6 +91,7 @@ final class AlpsProfile
                 $this->descriptors[$id] = [
                     'title' => is_string($descriptor['title'] ?? null) ? $descriptor['title'] : null,
                     'rt' => is_string($descriptor['rt'] ?? null) ? $descriptor['rt'] : null,
+                    'type' => is_string($descriptor['type'] ?? null) ? $descriptor['type'] : null,
                 ];
             }
 
