@@ -29,7 +29,7 @@ final class LocalServer
     private const LOG_LINE = '(?:\[\d+\] )?\[[^\]\r\n]+\] ';
 
     /** A warning, notice or fatal error the server logs, up to the next log line; deprecations are left out */
-    private const PHP_ERROR = '/^' . self::LOG_LINE . '(PHP (?:Fatal error|Recoverable fatal error|Parse error|Warning|Notice):  .*?)(?=\R' . self::LOG_LINE . '|\R?\z)/ms';
+    private const PHP_ERROR = '/^' . self::LOG_LINE . '(PHP (?:Fatal error|Recoverable fatal error|Parse error|Warning|Notice):  [^\r\n]*+(?:[\r\n]++(?!' . self::LOG_LINE . ')[^\r\n]++)*+)/m';
 
     /** @var array<string, self> */
     private static array $servers = [];

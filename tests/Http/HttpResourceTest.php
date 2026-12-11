@@ -292,8 +292,17 @@ class HttpResourceTest extends TestCase
         $resource = HttpResource::create(__DIR__ . '/php-error.php', __DIR__ . '/log');
 
         $this->expectException(PhpErrorException::class);
-        $this->expectExceptionMessageMatches('#PHP Fatal error:  Uncaught RuntimeException: uncaught in .+php-error\.php:\d+\RStack trace:#');
+        $this->expectExceptionMessageMatches('#PHP Fatal error:  Uncaught RuntimeException: uncaught in .+php-error\.php:\d+\RStack trace:\R.+\R  thrown in .+php-error\.php on line \d+\z#s');
         $resource->get('/uncaught');
+    }
+
+    public function testLargePhpErrorOfTheServerThrows(): void
+    {
+        $resource = HttpResource::create(__DIR__ . '/php-error.php', __DIR__ . '/log');
+
+        $this->expectException(PhpErrorException::class);
+        $this->expectExceptionMessageMatches('#PHP Warning:  largex++ in .+php-error\.php on line \d+\z#');
+        $resource->get('/large');
     }
 
     public function testDeprecationOfTheServerIsNotReported(): void
