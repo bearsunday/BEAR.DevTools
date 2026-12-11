@@ -6,6 +6,7 @@ namespace BEAR\Dev\Http;
 
 use BEAR\Dev\Http\Exception\HalLinkNotFoundException;
 use BEAR\Dev\Http\Exception\HttpRequestException;
+use BEAR\Dev\Http\Exception\PhpErrorException;
 use BEAR\Resource\NullResourceObject;
 use BEAR\Resource\Uri;
 use Koriym\FileUpload\ErrorFileUpload;
@@ -29,6 +30,7 @@ use function str_repeat;
 use function substr;
 use function unlink;
 
+use const PHP_EOL;
 use const PHP_OS_FAMILY;
 use const UPLOAD_ERR_NO_FILE;
 
@@ -268,6 +270,28 @@ class HttpResourceTest extends TestCase
 
         $this->assertFileExists($log);
         $this->assertStringContainsString('curl -s -i http://127.0.0.1:1/', (string) file_get_contents($log));
+    }
+
+    public function testPhpWarningOfTheServerThrows(): void
+    {
+        $resource = HttpResource::create(__DIR__ . '/php-error.php', __DIR__ . '/log');
+        try {
+            $resource->get('/warning');
+            $this->fail('PhpErrorException should be thrown.');
+        } catch (PhpErrorException $e) {
+            [$request, $error] = explode(PHP_EOL, $e->getMessage());
+            $this->assertMatchesRegularExpression('#^GET http://127\.0\.0\.1:\d+/warning$#', $request);
+            $this->assertStringStartsWith('PHP Warning:  a warning in ', $error);
+        }
+
+        $this->assertSame(200, $resource->get('/')->code, 'the warning is not reported again');
+    }
+
+    public function testDeprecationOfTheServerIsNotReported(): void
+    {
+        $resource = HttpResource::create(__DIR__ . '/php-error.php', __DIR__ . '/log');
+
+        $this->assertSame(200, $resource->get('/deprecated')->code);
     }
 
     public function testHeadersAreSentWithEveryRequest(): void

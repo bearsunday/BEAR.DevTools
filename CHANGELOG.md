@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0.html),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- `HttpResource` throws `PhpErrorException` when the server logs a PHP warning, notice or fatal error while answering a request; deprecations are not reported. A test that passed with such an error in the response now fails until the error is fixed.
+- Requires koriym/php-server 1.3.
+
 ## [1.9.0] - 2026-12-11
 
 ### Added

@@ -70,6 +70,7 @@ final class HttpResource implements ResourceInterface
 
     private string $logPath;
     private string $baseUri;
+    private readonly LocalServer $server;
     private readonly QueryMerger $queryMerger;
     private readonly CreateResponse $createResponse;
     private readonly LinkFollower $linkFollower;
@@ -89,8 +90,8 @@ final class HttpResource implements ResourceInterface
     /** @param array<string, string> $headers sent with every request, as name => value */
     public function __construct(string $host, string $index, string $logPath = 'php://stderr', array $headers = [])
     {
-        $host = LocalServerHost::start($host, $index);
-        $this->baseUri = sprintf('http://%s', $host);
+        $this->server = LocalServer::start($host, $index);
+        $this->baseUri = sprintf('http://%s', $this->server->host);
         $this->logPath = $logPath;
         $this->queryMerger = new QueryMerger();
         $this->createResponse = new CreateResponse();
@@ -340,6 +341,7 @@ final class HttpResource implements ResourceInterface
     /** @param string|MultipartFields|null $body a JSON body, or multipart/form-data fields */
     public function request(string $url, string $method, string $curlCommand, string|array|null $body = null): ResourceObject
     {
+        $logSize = $this->server->logSize();
         try {
             $output = $this->executeCurl($url, $method, $body);
         } catch (HttpRequestException $e) {
@@ -350,6 +352,8 @@ final class HttpResource implements ResourceInterface
 
         // Log the raw output first so it is kept even if it cannot be turned into a response.
         $this->log($output, $curlCommand);
+        $this->server->failOnPhpErrorsSince($logSize, sprintf('%s %s', strtoupper($method), $url));
+
         $uri = new ResourceUri($url);
         $uri->method = $method;
 
