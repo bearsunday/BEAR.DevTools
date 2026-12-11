@@ -86,7 +86,7 @@ See the [Story Testing guide](https://bearsunday.github.io/BEAR.DevTools/story-t
 - Full HTTP method support (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) and multipart uploads
 - HAL link following with `href()` and `#link=` URI chains across HAL, HTML, and `Link` headers
 - Browser-like cookie persistence across requests within one `HttpResource`
-- A `PhpErrorException` when the server logs a PHP warning, notice or fatal error while answering (deprecations are not reported)
+- A `PhpErrorException` when the server logs a PHP warning, notice or fatal error while answering (deprecations are not reported, and an error the app keeps out of the log, by `error_reporting`, an error handler or `@`, is not seen)
 
 ```php
 use BEAR\Dev\Http\HttpResource;
