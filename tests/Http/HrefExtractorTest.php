@@ -100,6 +100,38 @@ final class HrefExtractorTest extends TestCase
         $this->assertSame(['/item', 'post'], [$link?->href, $link?->method]);
     }
 
+    public function testAnHtmlResponseIsFollowedOnlyThroughItsHtml(): void
+    {
+        $ro = $this->ro('<a href="/next" class="goNext">Next</a>');
+        $ro->headers = [
+            'content-type' => 'Text/HTML; charset=utf-8',
+            'Link' => '</header>; rel="goNext", </list>; rel="goList", </item>; rel="doCreate"; method="post"',
+        ];
+        $extractor = new HrefExtractor();
+
+        $this->assertSame('/next', $extractor->link('goNext', $ro)?->href);
+        $this->assertNull($extractor->link('goList', $ro));
+        $this->assertNull($extractor->link('doCreate', $ro));
+    }
+
+    /** `AbstractWorkflowTest::linkHref()` reads the target of an unsafe link of an HTML page from its `Link` header */
+    public function testHrefOfAnHtmlResponseReadsItsLinkHeader(): void
+    {
+        $ro = $this->ro('<form class="doCreate" method="post" action="/item"></form>');
+        $ro->headers = ['Content-Type' => 'text/html', 'Link' => '</item>; rel="doCreate"; method="post"'];
+
+        $this->assertSame('/item', (new HrefExtractor())->href('doCreate', $ro));
+    }
+
+    public function testAJsonResponseIsFollowedThroughItsLinkHeader(): void
+    {
+        $ro = $this->ro('{"id": 1}');
+        $ro->headers = ['Content-Type' => 'application/json', 'Link' => '</item>; rel="doCreate"; method="post"'];
+        $link = (new HrefExtractor())->link('doCreate', $ro);
+
+        $this->assertSame(['/item', 'post'], [$link?->href, $link?->method]);
+    }
+
     public function testLinkHeadersAreEachLinkWithItsRelAsWritten(): void
     {
         $ro = $this->ro('<p>no link</p>');

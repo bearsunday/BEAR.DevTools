@@ -6,6 +6,7 @@ namespace BEAR\Dev\Http;
 
 use BEAR\Dev\QueryMerger;
 use BEAR\Resource\Exception\LinkException;
+use BEAR\Resource\Exception\LinkRelException;
 use BEAR\Resource\NullResourceObject;
 use BEAR\Resource\ResourceObject;
 use PHPUnit\Framework\TestCase;
@@ -75,6 +76,19 @@ final class LinkFollowerTest extends TestCase
         ]);
 
         $this->assertSame(['POST', '/item', ['user' => ['name' => 'bear']]], $this->sent[1]);
+    }
+
+    public function testARelOnlyInTheLinkHeaderOfAnHtmlPageIsNotFollowed(): void
+    {
+        $page = $this->ro(200, [], '<p>No link to the list</p>');
+        $page->headers = ['Content-Type' => 'text/html; charset=UTF-8', 'Link' => '</list>; rel="goList"'];
+
+        try {
+            $this->follow('GET', '/page#link=self:goList', [$page]);
+            $this->fail('The rel was followed through the Link header');
+        } catch (LinkRelException) {
+            $this->assertCount(1, $this->sent);
+        }
     }
 
     public function testTheFirstResponseIsLocatedBeforeItsRelIsRead(): void
