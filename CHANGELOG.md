@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0.html),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- A `#link=` chain over HTTP finds the rel of a `text/html` response only in its HTML, not in its `Link` header. A story that passed only through the `Link` header now fails: add the link or form to the page, or walk the story through the page that shows it.
+
 ## [1.9.0] - 2026-12-11
 
 ### Added
