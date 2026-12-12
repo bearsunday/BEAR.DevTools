@@ -10,6 +10,7 @@ use BEAR\Dev\Html\LinkHeader;
 use BEAR\Resource\ResourceObject;
 use stdClass;
 
+use function explode;
 use function html_entity_decode;
 use function in_array;
 use function is_array;
@@ -26,6 +27,8 @@ use const ENT_QUOTES;
 /** @internal */
 final class HrefExtractor
 {
+    private const HTML_MEDIA_TYPE = 'text/html';
+
     /** The rel's href from HAL `_links`, then an HTML `<a>`, `<area>` or `<link>`, then the `Link` header */
     public function href(string $rel, ResourceObject $ro): string|null
     {
@@ -34,12 +37,15 @@ final class HrefExtractor
             ?? $this->linkHeaderLink($rel, $ro)?->href;
     }
 
-    /** The rel's link and the method it declares, from HAL `_links`, then the HTML links and forms, then the `Link` header */
+    /**
+     * The rel's link and the method it declares, from HAL `_links`, then the HTML links and forms, then the `Link`
+     * header unless the response is HTML
+     */
     public function link(string $rel, ResourceObject $ro): LinkHeader|null
     {
         return $this->halLink($rel, $ro)
             ?? $this->semanticHtmlLink($rel, $ro->view)
-            ?? $this->linkHeaderLink($rel, $ro);
+            ?? ($this->isHtml($ro) ? null : $this->linkHeaderLink($rel, $ro));
     }
 
     /**
@@ -161,6 +167,13 @@ final class HrefExtractor
         }
 
         return null;
+    }
+
+    private function isHtml(ResourceObject $ro): bool
+    {
+        [$mediaType] = explode(';', $this->headerValue($ro->headers, 'Content-Type') ?? '', 2);
+
+        return strtolower(trim($mediaType)) === self::HTML_MEDIA_TYPE;
     }
 
     private function linkHeaderParam(string $attrs, string $name): string|null
