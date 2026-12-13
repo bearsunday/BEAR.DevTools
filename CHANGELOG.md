@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - A `#link=` chain over HTTP finds the rel of a `text/html` response only in its HTML, not in its `Link` header. A story that passed only through the `Link` header now fails: add the link or form to the page, or walk the story through the page that shows it.
+- `HttpResource` throws `PhpErrorException` when the server logs a PHP warning, notice or fatal error while answering a request; deprecations are not reported. A test that passed with such an error in the response now fails until the error is fixed.
+- Requires koriym/php-server 1.3.
 
 ## [1.9.0] - 2026-12-11
 

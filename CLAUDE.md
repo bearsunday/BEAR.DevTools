@@ -43,6 +43,7 @@ HttpResource provides an HTTP client that automatically starts a built-in PHP se
 - Comprehensive request/response logging
 - Curl command logging for reproducible tests
 - Throws `HttpRequestException` when no HTTP response arrives (connection refused, timeout) instead of returning a fake 200
+- Throws `PhpErrorException` when the server logs a PHP warning, notice or fatal error while answering (deprecations are not reported)
 - Integration with BEAR.Sunday resource objects
 
 **Usage:**
@@ -82,10 +83,11 @@ src/
 │   ├── CurlCommand.php      # The curl command a request is logged as, secret header values hidden (internal)
 │   ├── HrefExtractor.php    # Resolves a link rel from HAL, semantic HTML or a Link header (internal)
 │   ├── LinkFollower.php     # Follows the links of a `#link=` fragment over HTTP (internal)
-│   ├── LocalServerHost.php  # Allocates a free loopback host:port and caches built-in servers (internal)
+│   ├── LocalServer.php      # Starts and keeps the built-in servers, and finds the PHP errors in their logs (internal)
+│   ├── LocalServerHost.php  # Allocates a free loopback host:port (internal)
 │   ├── MultipartForm.php    # multipart/form-data fields of a query that carries a file (internal)
 │   ├── AbstractWorkflowTest.php
-│   └── Exception/           # HalLinkNotFoundException, HttpRequestException, LocalServerHostException
+│   └── Exception/           # HalLinkNotFoundException, HttpRequestException, LocalServerHostException, PhpErrorException
 ├── Story/          # URI-driven link story testing and golden semantic log snapshots
 │   ├── AbstractStoryTest.php  # Base test class with assertStory(), assertEnd(), and storyLog()
 │   ├── StoryResource.php      # In-process ResourceInterface with a per-process Ray.Di tmp dir

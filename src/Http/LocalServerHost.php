@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace BEAR\Dev\Http;
 
 use BEAR\Dev\Http\Exception\LocalServerHostException;
-use Koriym\PhpServer\PhpServer;
 
 use function array_map;
 use function fclose;
@@ -15,7 +14,7 @@ use function stream_socket_get_name;
 use function stream_socket_server;
 
 /**
- * Allocates a unique free loopback host:port per owner and keeps built-in servers alive for this process.
+ * Allocates a unique free loopback host:port per owner for this process.
  *
  * @internal
  */
@@ -25,9 +24,6 @@ final class LocalServerHost
 
     /** @var array<string, self> */
     private static array $taken = [];
-
-    /** @var array<string, PhpServer> */
-    private static array $servers = [];
 
     private function __construct(
         public readonly string $host,
@@ -63,22 +59,5 @@ final class LocalServerHost
         throw new LocalServerHostException(
             sprintf('No loopback port for %s that this process has not given out already', $owner),
         );
-    }
-
-    /** Resolves `127.0.0.1:0` to a free loopback port and starts the server once per host and index. */
-    public static function start(string $host, string $index): string
-    {
-        if ($host === '127.0.0.1:0') {
-            $host = self::for($index)->host;
-        }
-
-        $id = $host . $index;
-        if (! isset(self::$servers[$id])) {
-            $server = new PhpServer($host, $index);
-            $server->start();
-            self::$servers[$id] = $server;
-        }
-
-        return $host;
     }
 }
