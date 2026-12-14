@@ -19,7 +19,7 @@
         "bear/resource": "^1.37",
         "koriym/file-upload": "^1.0.1",
         "koriym/php-server": "^1.3",
-        "koriym/semantic-logger": "^0.11.1",
+        "koriym/semantic-logger": "^0.11.1 || ^0.12",
         "ray/aop": "^2.18.0",
         "ray/di": "^2.19",
         "symfony/polyfill-intl-normalizer": "^1.28"
