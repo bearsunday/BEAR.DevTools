@@ -7,10 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The package leaves out the `xhprof_html` symlink. It pointed into the dev-only `xhprof/xhprof`, so an installed copy was a broken link that stopped a phar build of the app.
+
+## [1.10.0] - 2026-12-15
+
 ### Changed
 - A `#link=` chain over HTTP finds the rel of a `text/html` response only in its HTML, not in its `Link` header. A story that passed only through the `Link` header now fails: add the link or form to the page, or walk the story through the page that shows it.
 - `HttpResource` throws `PhpErrorException` when the server logs a PHP warning, notice or fatal error while answering a request; deprecations are not reported. A test that passed with such an error in the response now fails until the error is fixed.
 - Requires koriym/php-server 1.3.
+- Allows koriym/semantic-logger 0.12 (`^0.11.1 || ^0.12`).
 
 ## [1.9.0] - 2026-12-11
 
