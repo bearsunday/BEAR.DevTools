@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- The package leaves out the `xhprof_html` symlink. It pointed into the dev-only `xhprof/xhprof`, so an installed copy was a broken link that stopped a phar build of the app.
+- The package archive leaves out the `xhprof_html` symlink. It pointed into the dev-only `xhprof/xhprof`, so an installed copy was a broken link that stopped a phar build of the app. A source install (`--prefer-source`) still has the link.
 
 ## [1.10.0] - 2026-12-15
 
