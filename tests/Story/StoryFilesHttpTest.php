@@ -21,6 +21,6 @@ final class StoryFilesHttpTest extends AbstractStoryTest
 
     public function testFileIsSentAsMultipartWithTheLastLink(): void
     {
-        $this->assertStory('/upload#link=self:doAttach', Code::OK, '/upload', ['names' => ['upload.txt']], ['file' => 'tests/Fake/upload.txt']);
+        $this->assertStory('/upload#link=self:doAttach', Code::OK, '/upload', ['names.file' => 'upload.txt'], ['file' => 'tests/Fake/upload.txt']);
     }
 }

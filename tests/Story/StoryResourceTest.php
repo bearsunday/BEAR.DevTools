@@ -13,6 +13,7 @@ use BEAR\EventSourcing\Resource\SemanticLogLinker;
 use BEAR\Package\Module;
 use BEAR\Package\Module\ResourceObjectModule;
 use BEAR\Resource\Code;
+use BEAR\Resource\Exception\LinkException;
 use BEAR\Resource\InvokerInterface;
 use BEAR\Resource\LinkerInterface;
 use BEAR\Resource\Module\ResourceModule;
@@ -239,7 +240,7 @@ final class StoryResourceTest extends AbstractStoryTest
                 'page://self/upload#link=self:doAttach',
                 Code::OK,
                 '/upload',
-                ['names' => ['upload.txt']],
+                ['names' => ['file' => 'upload.txt']],
                 ['file' => 'tests/Fake/upload.txt'],
             );
             $this->fail('Expected missing golden failure.');
@@ -259,10 +260,30 @@ final class StoryResourceTest extends AbstractStoryTest
 
         try {
             $this->assertStory(
-                'page://self/upload#link=new:doAttach,self:doAttach',
+                'page://self/upload#link=self:doAttach,new:doAttach',
                 Code::OK,
                 '/upload',
-                ['names' => []],
+                ['names' => ['file' => 'upload.txt'], 'doAttach' => ['names' => []]],
+                ['file' => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected missing golden failure.');
+        } catch (AssertionFailedError $e) {
+            $this->assertStringContainsString('No golden file at', $e->getMessage());
+        } finally {
+            $_FILES = [];
+        }
+    }
+
+    public function testTheRequestBeforeThePostDoesNotSeeTheFile(): void
+    {
+        $this->useStoryResource = true;
+
+        try {
+            $this->assertStory(
+                'page://self/upload#link=new:doAttach',
+                Code::OK,
+                '/upload',
+                ['names' => [], 'doAttach' => ['names' => ['file' => 'upload.txt']]],
                 ['file' => 'tests/Fake/upload.txt'],
             );
             $this->fail('Expected missing golden failure.');
@@ -282,7 +303,7 @@ final class StoryResourceTest extends AbstractStoryTest
                 'page://self/upload#link=self:doAttach',
                 Code::OK,
                 '/upload',
-                ['names' => ['upload.txt']],
+                ['names' => [7 => 'upload.txt']],
                 ['7' => 'tests/Fake/upload.txt'],
             );
             $this->fail('Expected missing golden failure.');
@@ -291,6 +312,22 @@ final class StoryResourceTest extends AbstractStoryTest
         } finally {
             $_FILES = [];
         }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function fieldNames(): array
+    {
+        return ['a name' => ['file'], 'a name of digits' => ['7']];
+    }
+
+    #[DataProvider('fieldNames')]
+    public function testAFileAndALinkQueryOfTheSameNameAreRefused(string $field): void
+    {
+        $this->useStoryResource = true;
+        $this->expectException(LinkException::class);
+        $this->expectExceptionMessage("sends {$field}, which a file of the same name would replace");
+
+        $this->assertStory("page://self/upload#link=self:doAttach?{$field}=t", Code::OK, '/upload', [], [$field => 'tests/Fake/upload.txt']);
     }
 
     public function testAMissingSecondFileLeavesNoTempCopyAndRestoresFiles(): void

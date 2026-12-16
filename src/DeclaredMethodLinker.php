@@ -6,6 +6,7 @@ namespace BEAR\Dev;
 
 use BEAR\Resource\AbstractRequest;
 use BEAR\Resource\Code;
+use BEAR\Resource\Exception\LinkException;
 use BEAR\Resource\FactoryInterface;
 use BEAR\Resource\InvokerInterface;
 use BEAR\Resource\LinkCrawlerInterface;
@@ -16,6 +17,11 @@ use BEAR\Resource\ResourceObject;
 use Override;
 use Ray\Di\Di\Set;
 use Ray\Di\ProviderInterface;
+
+use function array_intersect_key;
+use function array_keys;
+use function implode;
+use function sprintf;
 
 /**
  * Follows the links of a request as a client does: each with the method its #[Link] declares, and the Location of a
@@ -42,17 +48,19 @@ final class DeclaredMethodLinker implements LinkerInterface
     public function invoke(AbstractRequest $request): ResourceObject
     {
         $files = $_FILES;
+        $_FILES = [];
         try {
-            return $this->follow($request);
+            return $this->follow($request, $files);
         } finally {
             $_FILES = $files;
         }
     }
 
-    private function follow(AbstractRequest $request): ResourceObject
+    /** @param array<array-key, mixed> $files */
+    private function follow(AbstractRequest $request, array $files): ResourceObject
     {
         $linkCrawler = $this->linkCrawlerProvider->get();
-        $this->send($request);
+        $this->send($request, $files);
         [$current, $method] = $this->links->located(clone $request->resourceObject, $request->method);
         if ($current->code >= Code::BAD_REQUEST) {
             return $current;
@@ -66,7 +74,7 @@ final class DeclaredMethodLinker implements LinkerInterface
             }
 
             $linkedRequest = $this->links->request($link, $current, $method);
-            [$linked, $linkedMethod] = $this->links->located($this->send($linkedRequest), $linkedRequest->method);
+            [$linked, $linkedMethod] = $this->links->located($this->send($linkedRequest, $files), $linkedRequest->method);
             if ($link->type === LinkType::SELF_LINK) {
                 $current = $linked;
                 if ($current->code >= Code::BAD_REQUEST) {
@@ -88,14 +96,30 @@ final class DeclaredMethodLinker implements LinkerInterface
         return $current;
     }
 
-    /** $_FILES goes with the first POST only, as a client sends a file once */
-    private function send(AbstractRequest $request): ResourceObject
+    /**
+     * A client sends its files once: $_FILES holds them for the first POST alone
+     *
+     * @param array<array-key, mixed> $files
+     *
+     * @throws LinkException
+     */
+    private function send(AbstractRequest $request, array &$files): ResourceObject
     {
-        $ro = $this->invoker->invoke($request);
-        if ($request->method === Method::POST) {
-            $_FILES = [];
+        if ($request->method !== Method::POST || $files === []) {
+            return $this->invoker->invoke($request);
         }
 
-        return $ro;
+        $replaced = array_intersect_key($request->query, $files);
+        if ($replaced !== []) {
+            throw new LinkException(sprintf('POST %s sends %s, which a file of the same name would replace', (string) $request->resourceObject->uri, implode(', ', array_keys($replaced))), 500);
+        }
+
+        $_FILES = $files;
+        $files = [];
+        try {
+            return $this->invoker->invoke($request);
+        } finally {
+            $_FILES = [];
+        }
     }
 }
