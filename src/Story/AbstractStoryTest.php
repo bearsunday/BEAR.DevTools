@@ -116,7 +116,7 @@ abstract class AbstractStoryTest extends TestCase
         $saved = $_FILES;
         try {
             foreach ($files as $field => $file) {
-                if (strpbrk($field, self::FIELD_NAME_PHP_CHANGES) !== false) {
+                if (strpbrk((string) $field, self::FIELD_NAME_PHP_CHANGES) !== false) {
                     throw new StoryException(sprintf('The file field "%s" is not plain. A story sends a file under a name without "[", "." or a space.', $field));
                 }
 

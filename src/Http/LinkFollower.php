@@ -19,7 +19,7 @@ use LogicException;
 use function array_diff_key;
 use function array_intersect_key;
 use function array_keys;
-use function array_merge;
+use function array_replace;
 use function explode;
 use function implode;
 use function is_array;
@@ -126,7 +126,7 @@ final class LinkFollower
 
         $method = strtoupper($found->method);
         $href = ($this->queryMerger)($found->href, []);
-        $query = array_merge($this->hrefExtractor->hidden($link->key, $current), $href->query, $link->query);
+        $query = array_replace($this->hrefExtractor->hidden($link->key, $current), $href->query, $link->query);
         if ($method === 'POST' && isset($query[HtmlAffordance::METHOD_OVERRIDE])) {
             throw new LinkException(sprintf('The %s link of %s posts %s, which would turn the POST into another method', $link->key, (string) $current->uri, HtmlAffordance::METHOD_OVERRIDE), 500);
         }

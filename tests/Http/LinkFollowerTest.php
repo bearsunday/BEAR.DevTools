@@ -69,6 +69,17 @@ final class LinkFollowerTest extends TestCase
         $this->assertSame(['POST', '/attach', ['token' => 't', '7' => $upload]], $this->sent[1]);
     }
 
+    public function testAFileThatWouldReplaceAFormValueOfDigitsIsRefused(): void
+    {
+        $upload = $this->upload();
+        $form = '<form class="doAttach" method="post" action="/attach"><input type="hidden" name="7" value="t"></form>';
+
+        $this->expectException(LinkException::class);
+        $this->expectExceptionMessage('7');
+
+        $this->follow('GET', '/start#link=self:doAttach', [$this->ro(200, [], $form)], ['7' => $upload], ['7' => $upload]);
+    }
+
     public function testAFileIsSentOnceWhenAnotherPostFollows(): void
     {
         $upload = $this->upload();
@@ -106,6 +117,16 @@ final class LinkFollowerTest extends TestCase
         ]);
 
         $this->assertSame(['POST', '/item', ['name' => 'bear']], $this->sent[1]);
+    }
+
+    public function testTheLinkQueryWinsOverAHiddenInputOfDigits(): void
+    {
+        $this->follow('GET', '/form#link=self:doCreate?7=bear', [
+            $this->ro(200, [], '<form class="doCreate" method="post" action="/item"><input type="hidden" name="7" value="koriym"></form>'),
+            $this->ro(200),
+        ]);
+
+        $this->assertSame(['POST', '/item', [7 => 'bear']], $this->sent[1]);
     }
 
     public function testTheDefaultButtonOfAFormThatOverridesItsMethodIsNotSent(): void
