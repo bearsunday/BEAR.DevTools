@@ -105,7 +105,7 @@ final class HttpStoryTest extends ResourceStoryTest
 }
 ```
 
-A story that uploads a file passes `files`, field name => path relative to the project root: `$this->assertStory($uri, $code, $path, $body, ['avatar' => 'tests/Fake/avatar.png'])`. In `Stories.php`, put it in the row after `body` (`'files' => ['avatar' => 'tests/Fake/avatar.png']`); `testStory()` takes it with `mixed ...$meta` and passes `$meta['files'] ?? []`. The file goes with the first link that posts, in `$_FILES` in process and as multipart over HTTP. A URI without `#link=` throws `StoryException`.
+A story that uploads a file passes `files`, field name => path relative to the project root: `$this->assertStory($uri, $code, $path, $body, ['avatar' => 'tests/Fake/avatar.png'])`. In `Stories.php`, put it in the row (`'files' => ['avatar' => 'tests/Fake/avatar.png']`); `testStory()` takes it with `mixed ...$meta` and passes `$meta['files'] ?? []`. The file goes with the first link that posts, in `$_FILES` in process and as multipart over HTTP. A URI without `#link=` throws `StoryException`.
 
 ## Running Stories over HTML
 
@@ -218,7 +218,7 @@ In `Stories.php`, specify only the ALPS flow tag ID (`'flow' => 'flow-checkout'`
 ],
 ```
 
-`'notes'` holds anything else a reader of the story page should know, such as the role the story runs as or a help page. It maps names to one-line Markdown strings, and `story-docs` lists them under **Notes** below the description. The test does not check them. When `testStory()` declares the metadata parameters explicitly instead of `...$meta`, also declare `array $notes = []` after `$flow`; otherwise a row with `notes` fails with "Unknown named parameter $notes". On PHPUnit 10.5, also set `description` and `flow` before `notes`.
+`'notes'` holds anything else a reader of the story page should know, such as the role the story runs as or a help page. It maps names to one-line Markdown strings, and `story-docs` lists them under **Notes** below the description. The test does not check them. When `testStory()` declares the metadata parameters explicitly instead of `...$meta`, also declare `array $notes = []` after `$flow`; otherwise a row with `notes` fails with "Unknown named parameter $notes". On PHPUnit 10.5, also set `description` and `flow` before `notes`. For a row with `files`, declare `array $files = []` after `$notes` and pass it to `assertStory()`; on PHPUnit 10.5, also set `description`, `flow` and `notes` before `files`.
 
 When a `Stories` class also defines non-story DataProviders (such as error or upload fixtures), select the story provider method(s) explicitly with `--method=followable` (or comma-separated `--method=followable,persisted`).
 
