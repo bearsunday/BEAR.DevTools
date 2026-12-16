@@ -37,7 +37,7 @@ namespace MyVendor\MyProject\Story;
 
 final class Stories
 {
-    /** @return array<string, array{uri: string, code: int, path: string, body: array<string, mixed>, description?: string, flow?: string|list<string>, notes?: array<string, string>}> */
+    /** @return array<string, array{uri: string, code: int, path: string, body: array<string, mixed>, files?: array<string, string>, description?: string, flow?: string|list<string>, notes?: array<string, string>}> */
     public static function followable(): array
     {
         return [

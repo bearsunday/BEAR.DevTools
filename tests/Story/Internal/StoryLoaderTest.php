@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story\Internal;
 
+use BEAR\Dev\Story\AbstractStoryTest;
 use BEAR\Dev\Story\Exception\StoryException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionMethod;
 use SplFileInfo;
 
 use function array_keys;
+use function array_slice;
 use function bin2hex;
 use function file_put_contents;
 use function is_dir;
@@ -20,6 +23,7 @@ use function random_bytes;
 use function rmdir;
 use function sys_get_temp_dir;
 use function unlink;
+use function var_export;
 
 final class StoryLoaderTest extends TestCase
 {
@@ -108,6 +112,56 @@ final class StoryLoaderTest extends TestCase
         $this->expectExceptionMessage('Unknown story metadata key "flwo"');
 
         StoryLoader::load($file);
+    }
+
+    public function testLoadsStoryWithFiles(): void
+    {
+        $class = 'FilesStories_' . bin2hex(random_bytes(4));
+        $file = $this->writeStoriesFile($class, <<<'PHP'
+            public static function followable(): array
+            {
+                return [
+                    'attach receipt' => [
+                        'uri' => 'page://self/request#link=self:doAttach',
+                        'code' => 200,
+                        'path' => '/request',
+                        'body' => [],
+                        'files' => ['attachment' => 'tests/fixtures/receipt.pdf'],
+                        'flow' => 'flow-attach',
+                    ],
+                ];
+            }
+        PHP);
+
+        $stories = StoryLoader::load($file);
+
+        $this->assertSame(['flow-attach'], $stories['attach-receipt']['flows']);
+    }
+
+    /** A row holds the arguments of assertStory(), so story-docs must read every one of them. */
+    public function testLoadsEveryArgumentOfAssertStory(): void
+    {
+        $arguments = '';
+        foreach (array_slice((new ReflectionMethod(AbstractStoryTest::class, 'assertStory'))->getParameters(), 3) as $param) {
+            $arguments .= var_export($param->getName(), true) . ' => ' . var_export($param->getDefaultValue(), true) . ",\n";
+        }
+
+        $class = 'ArgumentStories_' . bin2hex(random_bytes(4));
+        $file = $this->writeStoriesFile($class, <<<PHP
+            public static function followable(): array
+            {
+                return [
+                    'every argument' => [
+                        'uri' => 'page://self/form#link=self:doPost',
+                        'code' => 200,
+                        'path' => '/form',
+                        {$arguments}
+                    ],
+                ];
+            }
+        PHP);
+
+        $this->assertArrayHasKey('every-argument', StoryLoader::load($file));
     }
 
     public function testLoadsNotes(): void
