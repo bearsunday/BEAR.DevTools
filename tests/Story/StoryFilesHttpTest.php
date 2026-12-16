@@ -19,7 +19,7 @@ final class StoryFilesHttpTest extends AbstractStoryTest
         return HttpResource::create(dirname(__DIR__) . '/Http/index.php', $this->storyLog(dirname(__DIR__) . '/Http/log'));
     }
 
-    public function testFileIsSentAsMultipartWithTheLastLink(): void
+    public function testAFileIsSentAsMultipartWithTheFirstLinkThatPosts(): void
     {
         $this->assertStory('/upload#link=self:doAttach', Code::OK, '/upload', ['names.file' => 'upload.txt'], ['file' => 'tests/Fake/upload.txt']);
     }
