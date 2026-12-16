@@ -70,6 +70,33 @@ final class DeclaredMethodLinkerTest extends TestCase
         }
     }
 
+    public function testTheFirstPostTakesTheFilesAndTheNextPostDoesNot(): void
+    {
+        $_FILES = ['file' => ['name' => 'a.txt']];
+
+        try {
+            $ro = $this->resource->post('app://self/upload#link=new:doAttach');
+            $this->assertSame(['files' => ['file'], 'doAttach' => ['files' => []]], $ro->body);
+        } finally {
+            $_FILES = [];
+        }
+    }
+
+    public function testAQueryOfTheFirstPostNamedAsAFileIsRefused(): void
+    {
+        $_FILES = ['file' => ['name' => 'a.txt']];
+
+        try {
+            $this->resource->post('app://self/upload?file=t#link=self:doAttach');
+            $this->fail('Expected LinkException.');
+        } catch (LinkException $e) {
+            $this->assertStringContainsString('sends file, which a file of the same name would replace', $e->getMessage());
+            $this->assertSame(['file' => ['name' => 'a.txt']], $_FILES);
+        } finally {
+            $_FILES = [];
+        }
+    }
+
     public function testANewLinkAddsTheBodyOfTheResourceRequestedWithTheDeclaredMethod(): void
     {
         $ro = $this->resource->post('app://self/order?drink=latte#link=new:payment?card=1234');

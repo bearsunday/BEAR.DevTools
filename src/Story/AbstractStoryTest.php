@@ -8,6 +8,7 @@ use BEAR\Dev\Http\HttpResource;
 use BEAR\Dev\Story\Exception\StoryException;
 use BEAR\Dev\Story\Internal\GoldenFiles;
 use BEAR\Dev\Story\Internal\StoryTree;
+use BEAR\Resource\LinkType;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use Koriym\FileUpload\AbstractFileUpload;
@@ -110,6 +111,10 @@ abstract class AbstractStoryTest extends TestCase
     {
         if ($files === []) {
             return $resource->get($uri);
+        }
+
+        if (LinkType::listFromUri($uri) === []) {
+            throw new StoryException(sprintf('The story %s has no link to send its files with. A file goes with the first link that posts.', $uri));
         }
 
         $uploads = [];

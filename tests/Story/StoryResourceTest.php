@@ -431,6 +431,16 @@ final class StoryResourceTest extends AbstractStoryTest
         }
     }
 
+    public function testAStoryWithoutALinkRefusesItsFiles(): void
+    {
+        try {
+            $this->assertStory('page://self/upload', Code::OK, '/upload', [], ['file' => 'tests/Fake/upload.txt']);
+            $this->fail('Expected StoryException.');
+        } catch (StoryException $e) {
+            $this->assertStringContainsString('has no link to send its files with', $e->getMessage());
+        }
+    }
+
     private function makeRo(mixed $body): ResourceObject
     {
         $ro = new class extends ResourceObject {
