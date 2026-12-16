@@ -23,4 +23,9 @@ final class StoryFilesHttpTest extends AbstractStoryTest
     {
         $this->assertStory('/upload#link=self:doAttach', Code::OK, '/upload', ['names.file' => 'upload.txt'], ['file' => 'tests/Fake/upload.txt']);
     }
+
+    public function testAFileIsSentOnceWhenAnotherPostFollows(): void
+    {
+        $this->assertStory('/upload#link=self:doAttach,new:doAttach', Code::OK, '/upload', ['names.file' => 'upload.txt', 'doAttach.names' => []], ['file' => 'tests/Fake/upload.txt']);
+    }
 }
