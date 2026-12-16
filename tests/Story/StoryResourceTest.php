@@ -253,6 +253,26 @@ final class StoryResourceTest extends AbstractStoryTest
         $this->assertSame(['kept' => ['name' => 'kept.txt']], $files);
     }
 
+    public function testAFileIsSentOnceWhenAnotherPostFollows(): void
+    {
+        $this->useStoryResource = true;
+
+        try {
+            $this->assertStory(
+                'page://self/upload#link=new:doAttach,self:doAttach',
+                Code::OK,
+                '/upload',
+                ['names' => []],
+                ['file' => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected missing golden failure.');
+        } catch (AssertionFailedError $e) {
+            $this->assertStringContainsString('No golden file at', $e->getMessage());
+        } finally {
+            $_FILES = [];
+        }
+    }
+
     public function testAFileFieldOfDigitsReachesTheHandler(): void
     {
         $this->useStoryResource = true;

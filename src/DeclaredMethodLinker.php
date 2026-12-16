@@ -11,6 +11,7 @@ use BEAR\Resource\InvokerInterface;
 use BEAR\Resource\LinkCrawlerInterface;
 use BEAR\Resource\LinkerInterface;
 use BEAR\Resource\LinkType;
+use BEAR\Resource\Method;
 use BEAR\Resource\ResourceObject;
 use Override;
 use Ray\Di\Di\Set;
@@ -40,8 +41,18 @@ final class DeclaredMethodLinker implements LinkerInterface
     #[Override]
     public function invoke(AbstractRequest $request): ResourceObject
     {
+        $files = $_FILES;
+        try {
+            return $this->follow($request);
+        } finally {
+            $_FILES = $files;
+        }
+    }
+
+    private function follow(AbstractRequest $request): ResourceObject
+    {
         $linkCrawler = $this->linkCrawlerProvider->get();
-        $this->invoker->invoke($request);
+        $this->send($request);
         [$current, $method] = $this->links->located(clone $request->resourceObject, $request->method);
         if ($current->code >= Code::BAD_REQUEST) {
             return $current;
@@ -55,7 +66,7 @@ final class DeclaredMethodLinker implements LinkerInterface
             }
 
             $linkedRequest = $this->links->request($link, $current, $method);
-            [$linked, $linkedMethod] = $this->links->located($this->invoker->invoke($linkedRequest), $linkedRequest->method);
+            [$linked, $linkedMethod] = $this->links->located($this->send($linkedRequest), $linkedRequest->method);
             if ($link->type === LinkType::SELF_LINK) {
                 $current = $linked;
                 if ($current->code >= Code::BAD_REQUEST) {
@@ -75,5 +86,16 @@ final class DeclaredMethodLinker implements LinkerInterface
         }
 
         return $current;
+    }
+
+    /** $_FILES goes with the first POST only, as a client sends a file once */
+    private function send(AbstractRequest $request): ResourceObject
+    {
+        $ro = $this->invoker->invoke($request);
+        if ($request->method === Method::POST) {
+            $_FILES = [];
+        }
+
+        return $ro;
     }
 }

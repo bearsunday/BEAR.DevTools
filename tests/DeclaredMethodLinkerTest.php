@@ -58,6 +58,18 @@ final class DeclaredMethodLinkerTest extends TestCase
         $this->assertSame(['id' => 7, 'drink' => 'latte'], $ro->body);
     }
 
+    public function testFilesAreRestoredAfterTheLinksAreFollowed(): void
+    {
+        $_FILES = ['file' => ['name' => 'a.txt']];
+
+        try {
+            $this->resource->post('app://self/order?drink=latte#link=self:payment?card=1234');
+            $this->assertSame(['file' => ['name' => 'a.txt']], $_FILES);
+        } finally {
+            $_FILES = [];
+        }
+    }
+
     public function testANewLinkAddsTheBodyOfTheResourceRequestedWithTheDeclaredMethod(): void
     {
         $ro = $this->resource->post('app://self/order?drink=latte#link=new:payment?card=1234');
