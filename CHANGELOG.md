@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0.html),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.11.0] - 2026-12-17
 
 ### Added
 - `assertStory()` takes a `files` argument (field name => file path, relative to the project root), so a story can follow a link that uploads a file. The file goes with the first link that posts: in `$_FILES` in process, as multipart over HTTP.
