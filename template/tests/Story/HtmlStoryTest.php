@@ -28,7 +28,7 @@ final class HtmlStoryTest extends AbstractStoryTest
     #[DataProviderExternal(Stories::class, 'followable')]
     public function testStory(string $uri, int $code, string $path, array $body, mixed ...$meta): void
     {
-        unset($body, $meta); // HTML responses leave $ro->body empty and put the rendered HTML in $ro->view.
-        $this->assertStory($uri, $code, $path);
+        unset($body); // HTML responses leave $ro->body empty and put the rendered HTML in $ro->view.
+        $this->assertStory($uri, $code, $path, files: $meta['files'] ?? []);
     }
 }

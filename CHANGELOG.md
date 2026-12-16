@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `story-docs` reads a story row that has `files`. It stopped with `Unknown story metadata key "files"`.
+- The templates in `template/tests/Story/` pass the row's `files` to `assertStory()`. A test copied from them needs the same change to send the file.
 
 ## [1.11.0] - 2026-12-17
 
