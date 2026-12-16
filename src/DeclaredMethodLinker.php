@@ -33,6 +33,7 @@ use function sprintf;
 final class DeclaredMethodLinker implements LinkerInterface
 {
     private DeclaredLinks $links;
+    private bool $following = false;
 
     /** @param ProviderInterface<LinkCrawlerInterface> $linkCrawlerProvider */
     public function __construct(
@@ -47,12 +48,19 @@ final class DeclaredMethodLinker implements LinkerInterface
     #[Override]
     public function invoke(AbstractRequest $request): ResourceObject
     {
+        if ($this->following) {
+            // A link followed while a request is handled, as by #[Embed], is the server's: it shares $_FILES
+            return $this->follow($request, []);
+        }
+
         $files = $_FILES;
         $_FILES = [];
+        $this->following = true;
         try {
             return $this->follow($request, $files);
         } finally {
             $_FILES = $files;
+            $this->following = false;
         }
     }
 

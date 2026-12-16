@@ -294,6 +294,26 @@ final class StoryResourceTest extends AbstractStoryTest
         }
     }
 
+    public function testAnEmbedOfThePostSharesTheFiles(): void
+    {
+        $this->useStoryResource = true;
+
+        try {
+            $this->assertStory(
+                'page://self/upload-embed#link=self:doPost',
+                Code::OK,
+                '/upload-embed',
+                ['names' => ['file' => 'upload.txt'], 'doAttach' => ['names' => ['file' => 'upload.txt']]],
+                ['file' => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected missing golden failure.');
+        } catch (AssertionFailedError $e) {
+            $this->assertStringContainsString('No golden file at', $e->getMessage());
+        } finally {
+            $_FILES = [];
+        }
+    }
+
     public function testAFileFieldOfDigitsReachesTheHandler(): void
     {
         $this->useStoryResource = true;
@@ -328,6 +348,31 @@ final class StoryResourceTest extends AbstractStoryTest
         $this->expectExceptionMessage("sends {$field}, which a file of the same name would replace");
 
         $this->assertStory("page://self/upload#link=self:doAttach?{$field}=t", Code::OK, '/upload', [], [$field => 'tests/Fake/upload.txt']);
+    }
+
+    public function testTheStoryAfterARefusedOneHidesTheFileAgain(): void
+    {
+        $this->useStoryResource = true;
+        try {
+            $this->assertStory('page://self/upload#link=self:doAttach?file=t', Code::OK, '/upload', [], ['file' => 'tests/Fake/upload.txt']);
+            $this->fail('Expected the refused story.');
+        } catch (LinkException) {
+        }
+
+        try {
+            $this->assertStory(
+                'page://self/upload#link=new:doAttach',
+                Code::OK,
+                '/upload',
+                ['names' => [], 'doAttach' => ['names' => ['file' => 'upload.txt']]],
+                ['file' => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected missing golden failure.');
+        } catch (AssertionFailedError $e) {
+            $this->assertStringContainsString('No golden file at', $e->getMessage());
+        } finally {
+            $_FILES = [];
+        }
     }
 
     public function testAMissingSecondFileLeavesNoTempCopyAndRestoresFiles(): void
