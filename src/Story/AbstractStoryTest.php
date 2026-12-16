@@ -25,15 +25,18 @@ use function is_file;
 use function is_int;
 use function is_object;
 use function is_string;
+use function preg_match;
 use function property_exists;
 use function sprintf;
 use function str_contains;
-use function str_starts_with;
 use function unlink;
 
 /** Base class for URI-driven link story tests. */
 abstract class AbstractStoryTest extends TestCase
 {
+    /** `/a`, `\\server\share\a`, `C:\a`, `C:/a` */
+    private const ABSOLUTE_PATH = '#\A(?:[/\\\\]|[A-Za-z]:[/\\\\])#';
+
     /** @var array<string, StoryTree> */
     private static array $trees = [];
     private ResourceInterface|null $resource = null;
@@ -138,7 +141,7 @@ abstract class AbstractStoryTest extends TestCase
     /** The upload is a copy, which a handler may move */
     private function upload(string $file): AbstractFileUpload
     {
-        return FileUpload::fromFile(str_starts_with($file, '/') ? $file : $this->projectRoot() . '/' . $file);
+        return FileUpload::fromFile(preg_match(self::ABSOLUTE_PATH, $file) === 1 ? $file : $this->projectRoot() . '/' . $file);
     }
 
     /** @param array<string, mixed> $body Dot-notation keys traverse nested arrays/objects */
