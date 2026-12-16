@@ -110,6 +110,30 @@ final class StoryLoaderTest extends TestCase
         StoryLoader::load($file);
     }
 
+    public function testLoadsStoryWithFiles(): void
+    {
+        $class = 'FilesStories_' . bin2hex(random_bytes(4));
+        $file = $this->writeStoriesFile($class, <<<'PHP'
+            public static function followable(): array
+            {
+                return [
+                    'attach receipt' => [
+                        'uri' => 'page://self/request#link=self:doAttach',
+                        'code' => 200,
+                        'path' => '/request',
+                        'body' => [],
+                        'files' => ['attachment' => 'tests/fixtures/receipt.pdf'],
+                        'flow' => 'flow-attach',
+                    ],
+                ];
+            }
+        PHP);
+
+        $stories = StoryLoader::load($file);
+
+        $this->assertSame(['flow-attach'], $stories['attach-receipt']['flows']);
+    }
+
     public function testLoadsNotes(): void
     {
         $class = 'NotesStories_' . bin2hex(random_bytes(4));

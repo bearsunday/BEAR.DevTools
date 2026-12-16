@@ -40,7 +40,7 @@ use function strpbrk;
 final class StoryLoader
 {
     private const REQUIRED_PREFIX = ['uri', 'code', 'path', 'body'];
-    private const ALLOWED_META = ['description', 'flow', 'alps', 'notes'];
+    private const ALLOWED_META = ['files', 'description', 'flow', 'alps', 'notes'];
 
     /**
      * @param list<string> $methods Optional public static provider method names to load

@@ -105,7 +105,7 @@ final class HttpStoryTest extends ResourceStoryTest
 }
 ```
 
-A story that uploads a file passes `files`, field name => path relative to the project root: `$this->assertStory($uri, $code, $path, $body, ['avatar' => 'tests/Fake/avatar.png'])`. The file goes with the first link that posts, in `$_FILES` in process and as multipart over HTTP. A URI without `#link=` throws `StoryException`.
+A story that uploads a file passes `files`, field name => path relative to the project root: `$this->assertStory($uri, $code, $path, $body, ['avatar' => 'tests/Fake/avatar.png'])`. In `Stories.php`, put it in the row after `body` (`'files' => ['avatar' => 'tests/Fake/avatar.png']`) and pass `$meta['files'] ?? []` from `testStory()`. The file goes with the first link that posts, in `$_FILES` in process and as multipart over HTTP. A URI without `#link=` throws `StoryException`.
 
 ## Running Stories over HTML
 
