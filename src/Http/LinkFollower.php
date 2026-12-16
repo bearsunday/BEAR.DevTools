@@ -16,11 +16,13 @@ use BEAR\Resource\ResourceObject;
 use Closure;
 use LogicException;
 
-use function array_filter;
+use function array_diff_key;
+use function array_intersect_key;
+use function array_keys;
 use function array_merge;
 use function explode;
+use function implode;
 use function is_array;
-use function is_object;
 use function sprintf;
 use function strtoupper;
 
@@ -44,12 +46,11 @@ final class LinkFollower
     }
 
     /**
-     * An object of the query of a GET, such as a file, goes with the first link that posts, since a URL cannot carry it.
-     *
      * @param array<string, mixed>                                          $query
-     * @param Closure(string, string, array<string, mixed>): ResourceObject $send  sends a method, a path and a query
+     * @param Closure(string, string, array<string, mixed>): ResourceObject $send    sends a method, a path and a query
+     * @param array<string, mixed>                                          $uploads values of the query that go with the first link that posts instead, when the URI has links
      */
-    public function __invoke(string $method, string $uri, array $query, Closure $send): ResourceObject
+    public function __invoke(string $method, string $uri, array $query, Closure $send, array $uploads = []): ResourceObject
     {
         $links = LinkType::listFromUri($uri);
         foreach ($links as $link) {
@@ -62,13 +63,7 @@ final class LinkFollower
             return $send($method, $uri, $query);
         }
 
-        $uploads = [];
-        if ($method === 'GET') {
-            $uploads = array_filter($query, is_object(...));
-            $query = array_filter($query, static fn (mixed $value): bool => ! is_object($value));
-        }
-
-        $response = $send($method, $uri, $query);
+        $response = $send($method, $uri, array_diff_key($query, $uploads));
 
         $current = $this->located($response, $send);
         foreach ($links as $link) {
@@ -137,6 +132,11 @@ final class LinkFollower
         }
 
         if ($method === 'POST') {
+            $replaced = array_intersect_key($query, $uploads);
+            if ($replaced !== []) {
+                throw new LinkException(sprintf('The %s link of %s posts %s, which a file of the same name would replace', $link->key, (string) $current->uri, implode(', ', array_keys($replaced))), 500);
+            }
+
             $query = array_merge($query, $uploads);
             $uploads = [];
         }

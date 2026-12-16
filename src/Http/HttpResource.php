@@ -186,7 +186,8 @@ final class HttpResource implements ResourceInterface
     #[Override]
     public function get(string $uri, array $query = []): ResourceObject
     {
-        return ($this->linkFollower)('GET', $uri, $query, $this->send(...));
+        // A URL cannot carry a file
+        return ($this->linkFollower)('GET', $uri, $query, $this->send(...), $this->multipartForm->uploads($query));
     }
 
     /**

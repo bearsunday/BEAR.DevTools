@@ -42,18 +42,29 @@ final class LinkFollowerTest extends TestCase
     {
         $upload = $this->upload();
         $form = '<form class="doAttach" method="post" action="/attach"></form><form class="goDetail" method="get" action="/detail"></form>';
-        $this->follow('GET', '/start#link=self:doAttach,self:goDetail', [$this->ro(200, [], $form), $this->ro(200, [], $form), $this->ro(200)], ['file' => $upload, 'a' => 1]);
+        $this->follow('GET', '/start#link=self:doAttach,self:goDetail', [$this->ro(200, [], $form), $this->ro(200, [], $form), $this->ro(200)], ['file' => $upload, 'a' => 1], ['file' => $upload]);
 
         $this->assertSame(['GET', '/start#link=self:doAttach,self:goDetail', ['a' => 1]], $this->sent[0]);
         $this->assertSame(['POST', '/attach', ['file' => $upload]], $this->sent[1]);
         $this->assertSame(['GET', '/detail', []], $this->sent[2]);
     }
 
+    public function testAFileThatWouldReplaceAFormValueIsRefused(): void
+    {
+        $upload = $this->upload();
+        $form = '<form class="doAttach" method="post" action="/attach"><input type="hidden" name="token" value="t"></form>';
+
+        $this->expectException(LinkException::class);
+        $this->expectExceptionMessage('token');
+
+        $this->follow('GET', '/start#link=self:doAttach', [$this->ro(200, [], $form)], ['token' => $upload], ['token' => $upload]);
+    }
+
     public function testAFileIsSentOnceWhenAnotherPostFollows(): void
     {
         $upload = $this->upload();
         $form = '<form class="doAttach" method="post" action="/attach"></form><form class="doNext" method="post" action="/next"></form>';
-        $this->follow('GET', '/start#link=self:doAttach,self:doNext', [$this->ro(200, [], $form), $this->ro(200, [], $form), $this->ro(200)], ['file' => $upload]);
+        $this->follow('GET', '/start#link=self:doAttach,self:doNext', [$this->ro(200, [], $form), $this->ro(200, [], $form), $this->ro(200)], ['file' => $upload], ['file' => $upload]);
 
         $this->assertSame(['POST', '/attach', ['file' => $upload]], $this->sent[1]);
         $this->assertSame(['POST', '/next', []], $this->sent[2]);
@@ -63,7 +74,7 @@ final class LinkFollowerTest extends TestCase
     {
         $upload = $this->upload();
         $form = '<form class="goDetail" method="get" action="/detail"></form>';
-        $this->follow('GET', '/start#link=new:goDetail', [$this->ro(200, [], $form), $this->ro(200)], ['file' => $upload]);
+        $this->follow('GET', '/start#link=new:goDetail', [$this->ro(200, [], $form), $this->ro(200)], ['file' => $upload], ['file' => $upload]);
 
         $this->assertSame(['GET', '/detail', []], $this->sent[1]);
     }
@@ -154,8 +165,9 @@ final class LinkFollowerTest extends TestCase
     /**
      * @param list<ResourceObject> $responses the responses to the requests, in order
      * @param array<string, mixed> $query
+     * @param array<string, mixed> $uploads
      */
-    private function follow(string $method, string $uri, array $responses, array $query = []): ResourceObject
+    private function follow(string $method, string $uri, array $responses, array $query = [], array $uploads = []): ResourceObject
     {
         $send = function (string $method, string $uri, array $query) use (&$responses): ResourceObject {
             $this->sent[] = [$method, $uri, $query];
@@ -165,7 +177,7 @@ final class LinkFollowerTest extends TestCase
             return $response;
         };
 
-        return ($this->follower)($method, $uri, $query, $send(...));
+        return ($this->follower)($method, $uri, $query, $send(...), $uploads);
     }
 
     private function upload(): FileUpload

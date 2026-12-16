@@ -10,6 +10,7 @@ use CURLFile;
 use Koriym\FileUpload\AbstractFileUpload;
 use Koriym\FileUpload\ErrorFileUpload;
 
+use function array_filter;
 use function explode;
 use function http_build_query;
 use function is_array;
@@ -50,6 +51,18 @@ final class MultipartForm
         }
 
         return $fields;
+    }
+
+    /**
+     * The files at the top level of a query
+     *
+     * @param array<string, mixed> $query
+     *
+     * @return array<string, AbstractFileUpload>
+     */
+    public function uploads(array $query): array
+    {
+        return array_filter($query, static fn (mixed $value): bool => $value instanceof AbstractFileUpload);
     }
 
     /**
