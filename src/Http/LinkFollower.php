@@ -18,7 +18,6 @@ use Koriym\FileUpload\AbstractFileUpload;
 use LogicException;
 
 use function array_filter;
-use function array_key_last;
 use function array_merge;
 use function explode;
 use function is_array;
@@ -45,7 +44,7 @@ final class LinkFollower
     }
 
     /**
-     * With links, a file of the query goes with the request of the last link, since the first request is a GET.
+     * A file of the query of a GET goes with the first link that posts, since a GET cannot send it.
      *
      * @param array<string, mixed>                                          $query
      * @param Closure(string, string, array<string, mixed>): ResourceObject $send  sends a method, a path and a query
@@ -63,17 +62,21 @@ final class LinkFollower
             return $send($method, $uri, $query);
         }
 
-        $uploads = array_filter($query, static fn (mixed $value): bool => $value instanceof AbstractFileUpload);
-        $response = $send($method, $uri, array_filter($query, static fn (mixed $value): bool => ! $value instanceof AbstractFileUpload));
+        $uploads = [];
+        if ($method === 'GET') {
+            $uploads = array_filter($query, static fn (mixed $value): bool => $value instanceof AbstractFileUpload);
+            $query = array_filter($query, static fn (mixed $value): bool => ! $value instanceof AbstractFileUpload);
+        }
+
+        $response = $send($method, $uri, $query);
 
         $current = $this->located($response, $send);
-        $last = array_key_last($links);
-        foreach ($links as $index => $link) {
+        foreach ($links as $link) {
             if ($current->code >= Code::BAD_REQUEST) {
                 return $current;
             }
 
-            $linked = $this->located($this->follow($link, $current, $send, $index === $last ? $uploads : []), $send);
+            $linked = $this->located($this->follow($link, $current, $send, $uploads), $send);
             if ($link->type === LinkType::NEW_LINK) {
                 $body = is_array($current->body) ? $current->body : [];
                 $body[$link->key] = $linked->body;
@@ -117,9 +120,9 @@ final class LinkFollower
      * `user[name]` replaces all of `user`.
      *
      * @param Closure(string, string, array<string, mixed>): ResourceObject $send
-     * @param array<string, mixed>                                          $uploads sent with the request as its query
+     * @param array<string, mixed>                                          $uploads sent with the request if it is a POST, and then emptied
      */
-    private function follow(LinkType $link, ResourceObject $current, Closure $send, array $uploads): ResourceObject
+    private function follow(LinkType $link, ResourceObject $current, Closure $send, array &$uploads): ResourceObject
     {
         $found = $this->hrefExtractor->link($link->key, $current);
         if ($found === null) {
@@ -128,9 +131,14 @@ final class LinkFollower
 
         $method = strtoupper($found->method);
         $href = ($this->queryMerger)($found->href, []);
-        $query = array_merge($this->hrefExtractor->hidden($link->key, $current), $href->query, $link->query, $uploads);
+        $query = array_merge($this->hrefExtractor->hidden($link->key, $current), $href->query, $link->query);
         if ($method === 'POST' && isset($query[HtmlAffordance::METHOD_OVERRIDE])) {
             throw new LinkException(sprintf('The %s link of %s posts %s, which would turn the POST into another method', $link->key, (string) $current->uri, HtmlAffordance::METHOD_OVERRIDE), 500);
+        }
+
+        if ($method === 'POST') {
+            $query = array_merge($query, $uploads);
+            $uploads = [];
         }
 
         return $send($method, $href->path, $query);

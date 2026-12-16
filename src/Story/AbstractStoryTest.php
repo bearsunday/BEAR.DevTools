@@ -104,9 +104,13 @@ abstract class AbstractStoryTest extends TestCase
             return $resource->get($uri);
         }
 
-        $uploads = array_map($this->upload(...), $files);
+        $uploads = [];
         $saved = $_FILES;
         try {
+            foreach ($files as $field => $file) {
+                $uploads[$field] = $this->upload($file);
+            }
+
             if ($resource instanceof HttpResource) {
                 return $resource->get($uri, $uploads);
             }

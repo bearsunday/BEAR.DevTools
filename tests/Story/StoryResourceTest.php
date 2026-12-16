@@ -18,6 +18,7 @@ use BEAR\Resource\Module\ResourceModule;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use BEAR\Resource\Uri;
+use Koriym\FileUpload\Exception\FileNotFoundException;
 use Koriym\SemanticLogger\SemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
@@ -29,6 +30,7 @@ use SplFileInfo;
 
 use function bin2hex;
 use function file_put_contents;
+use function glob;
 use function is_dir;
 use function json_decode;
 use function mkdir;
@@ -247,6 +249,28 @@ final class StoryResourceTest extends AbstractStoryTest
         }
 
         $this->assertSame(['kept' => ['name' => 'kept.txt']], $files);
+    }
+
+    public function testAMissingSecondFileLeavesNoTempCopyAndRestoresFiles(): void
+    {
+        $_FILES = ['kept' => ['name' => 'kept.txt']];
+        $before = glob(sys_get_temp_dir() . '/upload_test*');
+
+        try {
+            $this->assertStory(
+                'page://self/upload#link=self:doAttach',
+                Code::OK,
+                '/upload',
+                [],
+                ['one' => 'tests/Fake/upload.txt', 'two' => 'tests/Fake/missing.txt'],
+            );
+            $this->fail('Expected FileNotFoundException.');
+        } catch (FileNotFoundException) {
+            $this->assertSame(['kept' => ['name' => 'kept.txt']], $_FILES);
+            $this->assertSame($before, glob(sys_get_temp_dir() . '/upload_test*'));
+        } finally {
+            $_FILES = [];
+        }
     }
 
     private function makeRo(mixed $body): ResourceObject

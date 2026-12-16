@@ -9,9 +9,11 @@ use BEAR\Resource\Exception\LinkException;
 use BEAR\Resource\Exception\LinkRelException;
 use BEAR\Resource\NullResourceObject;
 use BEAR\Resource\ResourceObject;
+use Koriym\FileUpload\FileUpload;
 use PHPUnit\Framework\TestCase;
 
 use function array_shift;
+use function dirname;
 
 final class LinkFollowerTest extends TestCase
 {
@@ -34,6 +36,46 @@ final class LinkFollowerTest extends TestCase
 
         $this->assertSame($notFound, $ro);
         $this->assertCount(2, $this->sent);
+    }
+
+    public function testAFileOfAGetGoesWithTheFirstLinkThatPosts(): void
+    {
+        $upload = $this->upload();
+        $form = '<form class="doAttach" method="post" action="/attach"></form><form class="goDetail" method="get" action="/detail"></form>';
+        $this->follow('GET', '/start#link=self:doAttach,self:goDetail', [$this->ro(200, [], $form), $this->ro(200, [], $form), $this->ro(200)], ['file' => $upload, 'a' => 1]);
+
+        $this->assertSame(['GET', '/start#link=self:doAttach,self:goDetail', ['a' => 1]], $this->sent[0]);
+        $this->assertSame(['POST', '/attach', ['file' => $upload]], $this->sent[1]);
+        $this->assertSame(['GET', '/detail', []], $this->sent[2]);
+    }
+
+    public function testAFileIsSentOnceWhenAnotherPostFollows(): void
+    {
+        $upload = $this->upload();
+        $form = '<form class="doAttach" method="post" action="/attach"></form><form class="doNext" method="post" action="/next"></form>';
+        $this->follow('GET', '/start#link=self:doAttach,self:doNext', [$this->ro(200, [], $form), $this->ro(200, [], $form), $this->ro(200)], ['file' => $upload]);
+
+        $this->assertSame(['POST', '/attach', ['file' => $upload]], $this->sent[1]);
+        $this->assertSame(['POST', '/next', []], $this->sent[2]);
+    }
+
+    public function testAFileDoesNotGoWithAnEmbedThatGets(): void
+    {
+        $upload = $this->upload();
+        $form = '<form class="goDetail" method="get" action="/detail"></form>';
+        $this->follow('GET', '/start#link=new:goDetail', [$this->ro(200, [], $form), $this->ro(200)], ['file' => $upload]);
+
+        $this->assertSame(['GET', '/detail', []], $this->sent[1]);
+    }
+
+    public function testAFileOfAPostStaysWithTheFirstRequest(): void
+    {
+        $upload = $this->upload();
+        $form = '<form class="goDetail" method="get" action="/detail"></form>';
+        $this->follow('POST', '/upload#link=self:goDetail', [$this->ro(200, [], $form), $this->ro(200)], ['file' => $upload, 'a' => 1]);
+
+        $this->assertSame(['POST', '/upload#link=self:goDetail', ['file' => $upload, 'a' => 1]], $this->sent[0]);
+        $this->assertSame(['GET', '/detail', []], $this->sent[1]);
     }
 
     public function testTheLinkQueryWinsOverAHiddenInput(): void
@@ -109,8 +151,11 @@ final class LinkFollowerTest extends TestCase
         $this->assertSame('/next?page=2', $this->follower->href('next', $this->ro(200, ['next' => '/next?page=2#comments'])));
     }
 
-    /** @param list<ResourceObject> $responses the responses to the requests, in order */
-    private function follow(string $method, string $uri, array $responses): ResourceObject
+    /**
+     * @param list<ResourceObject> $responses the responses to the requests, in order
+     * @param array<string, mixed> $query
+     */
+    private function follow(string $method, string $uri, array $responses, array $query = []): ResourceObject
     {
         $send = function (string $method, string $uri, array $query) use (&$responses): ResourceObject {
             $this->sent[] = [$method, $uri, $query];
@@ -120,7 +165,15 @@ final class LinkFollowerTest extends TestCase
             return $response;
         };
 
-        return ($this->follower)($method, $uri, [], $send(...));
+        return ($this->follower)($method, $uri, $query, $send(...));
+    }
+
+    private function upload(): FileUpload
+    {
+        $upload = FileUpload::fromFile(dirname(__DIR__) . '/Fake/upload.txt');
+        $this->assertInstanceOf(FileUpload::class, $upload);
+
+        return $upload;
     }
 
     /** @param array<string, string> $links HAL links, as rel => href */
