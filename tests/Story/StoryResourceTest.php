@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\Dev\Story;
 
 use BEAR\AppMeta\Meta;
+use BEAR\Dev\Story\Exception\StoryException;
 use BEAR\Dev\Story\Internal\GoldenFiles;
 use BEAR\Dev\Story\Internal\StoryModule;
 use BEAR\EventSourcing\Resource\SemanticLogInvoker;
@@ -270,6 +271,25 @@ final class StoryResourceTest extends AbstractStoryTest
             $this->assertSame($before, glob(sys_get_temp_dir() . '/upload_test*'));
         } finally {
             $_FILES = [];
+        }
+    }
+
+    public function testABracketedFileFieldIsRefused(): void
+    {
+        $before = glob(sys_get_temp_dir() . '/upload_test*');
+
+        try {
+            $this->assertStory(
+                'page://self/upload#link=self:doAttach',
+                Code::OK,
+                '/upload',
+                [],
+                ['one' => 'tests/Fake/upload.txt', 'images[0]' => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected StoryException.');
+        } catch (StoryException $e) {
+            $this->assertStringContainsString('images[0]', $e->getMessage());
+            $this->assertSame($before, glob(sys_get_temp_dir() . '/upload_test*'));
         }
     }
 

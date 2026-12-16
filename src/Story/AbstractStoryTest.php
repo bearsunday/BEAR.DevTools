@@ -27,6 +27,7 @@ use function is_object;
 use function is_string;
 use function property_exists;
 use function sprintf;
+use function str_contains;
 use function str_starts_with;
 use function unlink;
 
@@ -84,7 +85,8 @@ abstract class AbstractStoryTest extends TestCase
 
     /**
      * @param array<string, mixed>  $body
-     * @param array<string, string> $files Field name => file path, relative to projectRoot(); sent with the last link
+     * @param array<string, string> $files Field name => file path, relative to projectRoot(); sent with the first link that posts.
+     *                                     A field name is plain: `images[0]` throws StoryException.
      */
     protected function assertStory(string $uri, int $code, string $path, array $body = [], array $files = []): void
     {
@@ -108,6 +110,10 @@ abstract class AbstractStoryTest extends TestCase
         $saved = $_FILES;
         try {
             foreach ($files as $field => $file) {
+                if (str_contains($field, '[')) {
+                    throw new StoryException(sprintf('The file field "%s" is not plain. A story sends a file under a plain field name only.', $field));
+                }
+
                 $uploads[$field] = $this->upload($file);
             }
 
