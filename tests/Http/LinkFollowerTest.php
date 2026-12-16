@@ -60,6 +60,15 @@ final class LinkFollowerTest extends TestCase
         $this->follow('GET', '/start#link=self:doAttach', [$this->ro(200, [], $form)], ['token' => $upload], ['token' => $upload]);
     }
 
+    public function testAFileKeepsANameOfDigits(): void
+    {
+        $upload = $this->upload();
+        $form = '<form class="doAttach" method="post" action="/attach"><input type="hidden" name="token" value="t"></form>';
+        $this->follow('GET', '/start#link=self:doAttach', [$this->ro(200, [], $form), $this->ro(200)], ['7' => $upload], ['7' => $upload]);
+
+        $this->assertSame(['POST', '/attach', ['token' => 't', '7' => $upload]], $this->sent[1]);
+    }
+
     public function testAFileIsSentOnceWhenAnotherPostFollows(): void
     {
         $upload = $this->upload();

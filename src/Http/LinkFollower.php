@@ -137,7 +137,7 @@ final class LinkFollower
                 throw new LinkException(sprintf('The %s link of %s posts %s, which a file of the same name would replace', $link->key, (string) $current->uri, implode(', ', array_keys($replaced))), 500);
             }
 
-            $query = array_merge($query, $uploads);
+            $query += $uploads;
             $uploads = [];
         }
 
