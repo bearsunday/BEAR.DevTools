@@ -35,7 +35,7 @@ use function unlink;
 abstract class AbstractStoryTest extends TestCase
 {
     /** `/a`, `\\server\share\a`, `C:\a`, `C:/a` */
-    private const ABSOLUTE_PATH = '#\A(?:[/\\\\]|[A-Za-z]:[/\\\\])#';
+    private const ABSOLUTE_PATH = '#\A(?:/|\\\\\\\\|[A-Za-z]:[/\\\\])#';
 
     /** PHP nests a multipart field name at `[` and turns `.` and spaces into `_`. */
     private const FIELD_NAME_PHP_CHANGES = '[. ';

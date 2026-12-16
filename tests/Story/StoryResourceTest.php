@@ -275,6 +275,14 @@ final class StoryResourceTest extends AbstractStoryTest
         }
     }
 
+    public function testAPathWithOneLeadingBackslashIsUnderTheProjectRoot(): void
+    {
+        $this->expectException(FileNotFoundException::class);
+        $this->expectExceptionMessage($this->projectRoot() . '/\\missing.txt');
+
+        $this->assertStory('page://self/upload#link=self:doAttach', Code::OK, '/upload', [], ['file' => '\\missing.txt']);
+    }
+
     /** @return array<string, array{string}> */
     public static function fieldsPhpChanges(): array
     {
