@@ -24,6 +24,7 @@ use Koriym\SemanticLogger\SemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use PHPUnit\Framework\AssertionFailedError;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Ray\Di\Injector;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -274,7 +275,14 @@ final class StoryResourceTest extends AbstractStoryTest
         }
     }
 
-    public function testABracketedFileFieldIsRefused(): void
+    /** @return array<string, array{string}> */
+    public static function fieldsPhpChanges(): array
+    {
+        return ['bracket' => ['images[0]'], 'dot' => ['a.b'], 'space' => ['a b']];
+    }
+
+    #[DataProvider('fieldsPhpChanges')]
+    public function testAFileFieldThatPhpChangesIsRefused(string $field): void
     {
         $before = glob(sys_get_temp_dir() . '/upload_test*');
 
@@ -284,11 +292,11 @@ final class StoryResourceTest extends AbstractStoryTest
                 Code::OK,
                 '/upload',
                 [],
-                ['one' => 'tests/Fake/upload.txt', 'images[0]' => 'tests/Fake/upload.txt'],
+                ['one' => 'tests/Fake/upload.txt', $field => 'tests/Fake/upload.txt'],
             );
             $this->fail('Expected StoryException.');
         } catch (StoryException $e) {
-            $this->assertStringContainsString('images[0]', $e->getMessage());
+            $this->assertStringContainsString($field, $e->getMessage());
             $this->assertSame($before, glob(sys_get_temp_dir() . '/upload_test*'));
         }
     }

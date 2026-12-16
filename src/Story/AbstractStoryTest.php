@@ -28,7 +28,7 @@ use function is_string;
 use function preg_match;
 use function property_exists;
 use function sprintf;
-use function str_contains;
+use function strpbrk;
 use function unlink;
 
 /** Base class for URI-driven link story tests. */
@@ -36,6 +36,9 @@ abstract class AbstractStoryTest extends TestCase
 {
     /** `/a`, `\\server\share\a`, `C:\a`, `C:/a` */
     private const ABSOLUTE_PATH = '#\A(?:[/\\\\]|[A-Za-z]:[/\\\\])#';
+
+    /** PHP nests a multipart field name at `[` and turns `.` and spaces into `_`. */
+    private const FIELD_NAME_PHP_CHANGES = '[. ';
 
     /** @var array<string, StoryTree> */
     private static array $trees = [];
@@ -113,8 +116,8 @@ abstract class AbstractStoryTest extends TestCase
         $saved = $_FILES;
         try {
             foreach ($files as $field => $file) {
-                if (str_contains($field, '[')) {
-                    throw new StoryException(sprintf('The file field "%s" is not plain. A story sends a file under a plain field name only.', $field));
+                if (strpbrk($field, self::FIELD_NAME_PHP_CHANGES) !== false) {
+                    throw new StoryException(sprintf('The file field "%s" is not plain. A story sends a file under a name without "[", "." or a space.', $field));
                 }
 
                 $uploads[$field] = $this->upload($file);
