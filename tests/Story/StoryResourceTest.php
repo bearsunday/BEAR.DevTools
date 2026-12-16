@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\Dev\Story;
 
 use BEAR\AppMeta\Meta;
+use BEAR\Dev\Story\Exception\StoryException;
 use BEAR\Dev\Story\Internal\GoldenFiles;
 use BEAR\Dev\Story\Internal\StoryModule;
 use BEAR\EventSourcing\Resource\SemanticLogInvoker;
@@ -12,16 +13,19 @@ use BEAR\EventSourcing\Resource\SemanticLogLinker;
 use BEAR\Package\Module;
 use BEAR\Package\Module\ResourceObjectModule;
 use BEAR\Resource\Code;
+use BEAR\Resource\Exception\LinkException;
 use BEAR\Resource\InvokerInterface;
 use BEAR\Resource\LinkerInterface;
 use BEAR\Resource\Module\ResourceModule;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use BEAR\Resource\Uri;
+use Koriym\FileUpload\Exception\FileNotFoundException;
 use Koriym\SemanticLogger\SemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use PHPUnit\Framework\AssertionFailedError;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Ray\Di\Injector;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -29,6 +33,7 @@ use SplFileInfo;
 
 use function bin2hex;
 use function file_put_contents;
+use function glob;
 use function is_dir;
 use function json_decode;
 use function mkdir;
@@ -222,6 +227,218 @@ final class StoryResourceTest extends AbstractStoryTest
         $this->useStoryResource = false;
         $this->assertStory('page://self/form', Code::OK, '/form', ['page' => 'form']);
         $this->assertDirectoryDoesNotExist($this->tempDir . '/received');
+    }
+
+    public function testFilesReachTheHandlerInFilesAndFilesIsRestored(): void
+    {
+        $this->useStoryResource = true;
+        $_FILES = ['kept' => ['name' => 'kept.txt']];
+
+        try {
+            // The body is asserted before the golden, which this test does not keep.
+            $this->assertStory(
+                'page://self/upload#link=self:doAttach',
+                Code::OK,
+                '/upload',
+                ['names' => ['file' => 'upload.txt']],
+                ['file' => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected missing golden failure.');
+        } catch (AssertionFailedError $e) {
+            $this->assertStringContainsString('No golden file at', $e->getMessage());
+        } finally {
+            $files = $_FILES;
+            $_FILES = [];
+        }
+
+        $this->assertSame(['kept' => ['name' => 'kept.txt']], $files);
+    }
+
+    public function testAFileIsSentOnceWhenAnotherPostFollows(): void
+    {
+        $this->useStoryResource = true;
+
+        try {
+            $this->assertStory(
+                'page://self/upload#link=self:doAttach,new:doAttach',
+                Code::OK,
+                '/upload',
+                ['names' => ['file' => 'upload.txt'], 'doAttach' => ['names' => []]],
+                ['file' => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected missing golden failure.');
+        } catch (AssertionFailedError $e) {
+            $this->assertStringContainsString('No golden file at', $e->getMessage());
+        } finally {
+            $_FILES = [];
+        }
+    }
+
+    public function testTheRequestBeforeThePostDoesNotSeeTheFile(): void
+    {
+        $this->useStoryResource = true;
+
+        try {
+            $this->assertStory(
+                'page://self/upload#link=new:doAttach',
+                Code::OK,
+                '/upload',
+                ['names' => [], 'doAttach' => ['names' => ['file' => 'upload.txt']]],
+                ['file' => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected missing golden failure.');
+        } catch (AssertionFailedError $e) {
+            $this->assertStringContainsString('No golden file at', $e->getMessage());
+        } finally {
+            $_FILES = [];
+        }
+    }
+
+    public function testAnEmbedOfThePostSharesTheFiles(): void
+    {
+        $this->useStoryResource = true;
+
+        try {
+            $this->assertStory(
+                'page://self/upload-embed#link=self:doPost',
+                Code::OK,
+                '/upload-embed',
+                ['names' => ['file' => 'upload.txt'], 'doAttach' => ['names' => ['file' => 'upload.txt']]],
+                ['file' => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected missing golden failure.');
+        } catch (AssertionFailedError $e) {
+            $this->assertStringContainsString('No golden file at', $e->getMessage());
+        } finally {
+            $_FILES = [];
+        }
+    }
+
+    public function testAFileFieldOfDigitsReachesTheHandler(): void
+    {
+        $this->useStoryResource = true;
+
+        try {
+            $this->assertStory(
+                'page://self/upload#link=self:doAttach',
+                Code::OK,
+                '/upload',
+                ['names' => [7 => 'upload.txt']],
+                ['7' => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected missing golden failure.');
+        } catch (AssertionFailedError $e) {
+            $this->assertStringContainsString('No golden file at', $e->getMessage());
+        } finally {
+            $_FILES = [];
+        }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function fieldNames(): array
+    {
+        return ['a name' => ['file'], 'a name of digits' => ['7']];
+    }
+
+    #[DataProvider('fieldNames')]
+    public function testAFileAndALinkQueryOfTheSameNameAreRefused(string $field): void
+    {
+        $this->useStoryResource = true;
+        $this->expectException(LinkException::class);
+        $this->expectExceptionMessage("sends {$field}, which a file of the same name would replace");
+
+        $this->assertStory("page://self/upload#link=self:doAttach?{$field}=t", Code::OK, '/upload', [], [$field => 'tests/Fake/upload.txt']);
+    }
+
+    public function testTheStoryAfterARefusedOneHidesTheFileAgain(): void
+    {
+        $this->useStoryResource = true;
+        try {
+            $this->assertStory('page://self/upload#link=self:doAttach?file=t', Code::OK, '/upload', [], ['file' => 'tests/Fake/upload.txt']);
+            $this->fail('Expected the refused story.');
+        } catch (LinkException) {
+        }
+
+        try {
+            $this->assertStory(
+                'page://self/upload#link=new:doAttach',
+                Code::OK,
+                '/upload',
+                ['names' => [], 'doAttach' => ['names' => ['file' => 'upload.txt']]],
+                ['file' => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected missing golden failure.');
+        } catch (AssertionFailedError $e) {
+            $this->assertStringContainsString('No golden file at', $e->getMessage());
+        } finally {
+            $_FILES = [];
+        }
+    }
+
+    public function testAMissingSecondFileLeavesNoTempCopyAndRestoresFiles(): void
+    {
+        $_FILES = ['kept' => ['name' => 'kept.txt']];
+        $before = glob(sys_get_temp_dir() . '/upload_test*');
+
+        try {
+            $this->assertStory(
+                'page://self/upload#link=self:doAttach',
+                Code::OK,
+                '/upload',
+                [],
+                ['one' => 'tests/Fake/upload.txt', 'two' => 'tests/Fake/missing.txt'],
+            );
+            $this->fail('Expected FileNotFoundException.');
+        } catch (FileNotFoundException) {
+            $this->assertSame(['kept' => ['name' => 'kept.txt']], $_FILES);
+            $this->assertSame($before, glob(sys_get_temp_dir() . '/upload_test*'));
+        } finally {
+            $_FILES = [];
+        }
+    }
+
+    public function testAPathWithOneLeadingBackslashIsUnderTheProjectRoot(): void
+    {
+        $this->expectException(FileNotFoundException::class);
+        $this->expectExceptionMessage($this->projectRoot() . '/\\missing.txt');
+
+        $this->assertStory('page://self/upload#link=self:doAttach', Code::OK, '/upload', [], ['file' => '\\missing.txt']);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function fieldsPhpChanges(): array
+    {
+        return ['bracket' => ['images[0]'], 'dot' => ['a.b'], 'space' => ['a b']];
+    }
+
+    #[DataProvider('fieldsPhpChanges')]
+    public function testAFileFieldThatPhpChangesIsRefused(string $field): void
+    {
+        $before = glob(sys_get_temp_dir() . '/upload_test*');
+
+        try {
+            $this->assertStory(
+                'page://self/upload#link=self:doAttach',
+                Code::OK,
+                '/upload',
+                [],
+                ['one' => 'tests/Fake/upload.txt', $field => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected StoryException.');
+        } catch (StoryException $e) {
+            $this->assertStringContainsString($field, $e->getMessage());
+            $this->assertSame($before, glob(sys_get_temp_dir() . '/upload_test*'));
+        }
+    }
+
+    public function testAStoryWithoutALinkRefusesItsFiles(): void
+    {
+        try {
+            $this->assertStory('page://self/upload', Code::OK, '/upload', [], ['file' => 'tests/Fake/upload.txt']);
+            $this->fail('Expected StoryException.');
+        } catch (StoryException $e) {
+            $this->assertStringContainsString('has no link to send its files with', $e->getMessage());
+        }
     }
 
     private function makeRo(mixed $body): ResourceObject

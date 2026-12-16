@@ -235,6 +235,8 @@ public function testCreateAndUpdate(): void
 
 `DeclaredMethodLinker` also follows the links of an `#[Embed]` src, so bind it only where a link that is not `GET` may run. A `new:` link adds its result to the body; over HTTP the view stays the server's response.
 
+`$_FILES` reaches only the first `POST` of a `#link=` chain, as a client sends a file once; an `#[Embed]` of a request in the chain sees what that request sees.
+
 `HttpResource` resolves a rel and its method in HAL `_links`, then in HTML, then in the `Link` header (its `method` parameter). In a `#link=` chain the `Link` header of a response whose `Content-Type` is `text/html` is not read, because a user of the page can follow only what the page shows. PHP sends that `Content-Type` when the app sets none.
 
 - **HTML affordances**: `<a>`, `<area>`, and `<link>` are `GET`; `<form>` is `POST` when its `method` is `post` and `GET` otherwise, matching what `HtmlLinkAuditor` checks against `#[Link]` declarations. A form needs an `action`. HTML has no `PUT` or `DELETE`, so a non-`GET` `#[Link]` is a `POST` form; a `POST` carrying `_method` (as a field or action query parameter) throws `LinkException` and is reported by `HtmlLinkAuditor` as `method-override`.

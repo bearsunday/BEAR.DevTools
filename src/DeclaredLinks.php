@@ -19,6 +19,7 @@ use ReflectionMethod;
 
 use function array_map;
 use function array_merge;
+use function array_replace;
 use function implode;
 use function is_array;
 use function sprintf;
@@ -86,7 +87,7 @@ final class DeclaredLinks
             }
 
             $ro->uri->method = $method->value;
-            $ro->uri->query = array_merge($ro->uri->query, $link->query);
+            $ro->uri->query = array_replace($ro->uri->query, $link->query);
 
             return new Request($this->invoker, $ro, $method, $ro->uri->query);
         }

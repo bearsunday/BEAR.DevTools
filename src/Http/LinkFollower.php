@@ -16,8 +16,12 @@ use BEAR\Resource\ResourceObject;
 use Closure;
 use LogicException;
 
-use function array_merge;
+use function array_diff_key;
+use function array_intersect_key;
+use function array_keys;
+use function array_replace;
 use function explode;
+use function implode;
 use function is_array;
 use function sprintf;
 use function strtoupper;
@@ -43,9 +47,10 @@ final class LinkFollower
 
     /**
      * @param array<string, mixed>                                          $query
-     * @param Closure(string, string, array<string, mixed>): ResourceObject $send  sends a method, a path and a query
+     * @param Closure(string, string, array<string, mixed>): ResourceObject $send    sends a method, a path and a query
+     * @param array<string, mixed>                                          $uploads values of the query that go with the first link that posts instead, when the URI has links
      */
-    public function __invoke(string $method, string $uri, array $query, Closure $send): ResourceObject
+    public function __invoke(string $method, string $uri, array $query, Closure $send, array $uploads = []): ResourceObject
     {
         $links = LinkType::listFromUri($uri);
         foreach ($links as $link) {
@@ -54,10 +59,11 @@ final class LinkFollower
             }
         }
 
-        $response = $send($method, $uri, $query);
         if ($links === []) {
-            return $response;
+            return $send($method, $uri, $query);
         }
+
+        $response = $send($method, $uri, array_diff_key($query, $uploads));
 
         $current = $this->located($response, $send);
         foreach ($links as $link) {
@@ -65,7 +71,7 @@ final class LinkFollower
                 return $current;
             }
 
-            $linked = $this->located($this->follow($link, $current, $send), $send);
+            $linked = $this->located($this->follow($link, $current, $send, $uploads), $send);
             if ($link->type === LinkType::NEW_LINK) {
                 $body = is_array($current->body) ? $current->body : [];
                 $body[$link->key] = $linked->body;
@@ -109,8 +115,9 @@ final class LinkFollower
      * `user[name]` replaces all of `user`.
      *
      * @param Closure(string, string, array<string, mixed>): ResourceObject $send
+     * @param array<string, mixed>                                          $uploads sent with the request if it is a POST, and then emptied
      */
-    private function follow(LinkType $link, ResourceObject $current, Closure $send): ResourceObject
+    private function follow(LinkType $link, ResourceObject $current, Closure $send, array &$uploads): ResourceObject
     {
         $found = $this->hrefExtractor->link($link->key, $current);
         if ($found === null) {
@@ -119,9 +126,19 @@ final class LinkFollower
 
         $method = strtoupper($found->method);
         $href = ($this->queryMerger)($found->href, []);
-        $query = array_merge($this->hrefExtractor->hidden($link->key, $current), $href->query, $link->query);
+        $query = array_replace($this->hrefExtractor->hidden($link->key, $current), $href->query, $link->query);
         if ($method === 'POST' && isset($query[HtmlAffordance::METHOD_OVERRIDE])) {
             throw new LinkException(sprintf('The %s link of %s posts %s, which would turn the POST into another method', $link->key, (string) $current->uri, HtmlAffordance::METHOD_OVERRIDE), 500);
+        }
+
+        if ($method === 'POST') {
+            $replaced = array_intersect_key($query, $uploads);
+            if ($replaced !== []) {
+                throw new LinkException(sprintf('The %s link of %s posts %s, which a file of the same name would replace', $link->key, (string) $current->uri, implode(', ', array_keys($replaced))), 500);
+            }
+
+            $query += $uploads;
+            $uploads = [];
         }
 
         return $send($method, $href->path, $query);
