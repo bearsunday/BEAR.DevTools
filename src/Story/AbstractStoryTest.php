@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace BEAR\Dev\Story;
 
+use BEAR\Dev\Http\HttpResource;
 use BEAR\Dev\Story\Exception\StoryException;
 use BEAR\Dev\Story\Internal\GoldenFiles;
 use BEAR\Dev\Story\Internal\StoryTree;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
+use Koriym\FileUpload\AbstractFileUpload;
+use Koriym\FileUpload\FileUpload;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
 use function array_key_exists;
+use function array_map;
 use function dirname;
 use function explode;
 use function file_get_contents;
@@ -23,6 +27,8 @@ use function is_object;
 use function is_string;
 use function property_exists;
 use function sprintf;
+use function str_starts_with;
+use function unlink;
 
 /** Base class for URI-driven link story tests. */
 abstract class AbstractStoryTest extends TestCase
@@ -76,16 +82,53 @@ abstract class AbstractStoryTest extends TestCase
         );
     }
 
-    /** @param array<string, mixed> $body */
-    protected function assertStory(string $uri, int $code, string $path, array $body = []): void
+    /**
+     * @param array<string, mixed>  $body
+     * @param array<string, string> $files Field name => file path, relative to projectRoot(); sent with the last link
+     */
+    protected function assertStory(string $uri, int $code, string $path, array $body = [], array $files = []): void
     {
         $resource = $this->resource();
-        $this->assertEnd($resource->get($uri), $code, $path, $body);
+        $this->assertEnd($this->get($resource, $uri, $files), $code, $path, $body);
         if (! $resource instanceof StoryResource) {
             return;
         }
 
         $this->assertTree($resource);
+    }
+
+    /** @param array<string, string> $files */
+    private function get(ResourceInterface $resource, string $uri, array $files): ResourceObject
+    {
+        if ($files === []) {
+            return $resource->get($uri);
+        }
+
+        $uploads = array_map($this->upload(...), $files);
+        $saved = $_FILES;
+        try {
+            if ($resource instanceof HttpResource) {
+                return $resource->get($uri, $uploads);
+            }
+
+            $_FILES = array_map(
+                static fn (AbstractFileUpload $upload): array => $upload->toArray() + ['full_path' => $upload->name],
+                $uploads,
+            );
+
+            return $resource->get($uri);
+        } finally {
+            $_FILES = $saved;
+            foreach ($uploads as $upload) {
+                @unlink($upload->tmpName);
+            }
+        }
+    }
+
+    /** The upload is a copy, which a handler may move */
+    private function upload(string $file): AbstractFileUpload
+    {
+        return FileUpload::fromFile(str_starts_with($file, '/') ? $file : $this->projectRoot() . '/' . $file);
     }
 
     /** @param array<string, mixed> $body Dot-notation keys traverse nested arrays/objects */

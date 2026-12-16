@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `assertStory()` takes a `files` argument (field name => file path, relative to the project root), so a story can follow a link that uploads a file. In process the file is in `$_FILES` for that story; over HTTP it is sent as multipart with the last link.
+
 ### Fixed
 - The package archive leaves out the `xhprof_html` symlink. It pointed into the dev-only `xhprof/xhprof`, so an installed copy was a broken link that stopped a phar build of the app. A source install (`--prefer-source`) still has the link.
 

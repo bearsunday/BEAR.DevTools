@@ -224,6 +224,31 @@ final class StoryResourceTest extends AbstractStoryTest
         $this->assertDirectoryDoesNotExist($this->tempDir . '/received');
     }
 
+    public function testFilesReachTheHandlerInFilesAndFilesIsRestored(): void
+    {
+        $this->useStoryResource = true;
+        $_FILES = ['kept' => ['name' => 'kept.txt']];
+
+        try {
+            // The body is asserted before the golden, which this test does not keep.
+            $this->assertStory(
+                'page://self/upload#link=self:doAttach',
+                Code::OK,
+                '/upload',
+                ['names' => ['upload.txt']],
+                ['file' => 'tests/Fake/upload.txt'],
+            );
+            $this->fail('Expected missing golden failure.');
+        } catch (AssertionFailedError $e) {
+            $this->assertStringContainsString('No golden file at', $e->getMessage());
+        } finally {
+            $files = $_FILES;
+            $_FILES = [];
+        }
+
+        $this->assertSame(['kept' => ['name' => 'kept.txt']], $files);
+    }
+
     private function makeRo(mixed $body): ResourceObject
     {
         $ro = new class extends ResourceObject {
