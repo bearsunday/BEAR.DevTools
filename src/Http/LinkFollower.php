@@ -14,13 +14,13 @@ use BEAR\Resource\Exception\LinkRelException;
 use BEAR\Resource\LinkType;
 use BEAR\Resource\ResourceObject;
 use Closure;
-use Koriym\FileUpload\AbstractFileUpload;
 use LogicException;
 
 use function array_filter;
 use function array_merge;
 use function explode;
 use function is_array;
+use function is_object;
 use function sprintf;
 use function strtoupper;
 
@@ -44,7 +44,7 @@ final class LinkFollower
     }
 
     /**
-     * A file of the query of a GET goes with the first link that posts, since a GET cannot send it.
+     * An object of the query of a GET, such as a file, goes with the first link that posts, since a URL cannot carry it.
      *
      * @param array<string, mixed>                                          $query
      * @param Closure(string, string, array<string, mixed>): ResourceObject $send  sends a method, a path and a query
@@ -64,8 +64,8 @@ final class LinkFollower
 
         $uploads = [];
         if ($method === 'GET') {
-            $uploads = array_filter($query, static fn (mixed $value): bool => $value instanceof AbstractFileUpload);
-            $query = array_filter($query, static fn (mixed $value): bool => ! $value instanceof AbstractFileUpload);
+            $uploads = array_filter($query, is_object(...));
+            $query = array_filter($query, static fn (mixed $value): bool => ! is_object($value));
         }
 
         $response = $send($method, $uri, $query);
