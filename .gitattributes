@@ -13,6 +13,7 @@
 /CLAUDE.md                       export-ignore
 /docs                            export-ignore
 /.github                         export-ignore
+/xhprof_html                      export-ignore
 
 # Configure diff output for .php and .phar files.
 *.php diff=php
