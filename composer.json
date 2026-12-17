@@ -14,7 +14,7 @@
         "ext-mbstring": "*",
         "ext-tokenizer": "*",
         "bear/app-meta": "^1.8",
-        "bear/event-sourcing": "^0.4",
+        "bear/event-sourcing": "^0.4 || ^0.5",
         "bear/package": "^1.25",
         "bear/resource": "^1.37",
         "koriym/file-upload": "^1.0.1",
