@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0.html),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.12.0] - 2026-12-17
 
 ### Changed
 - Accepts `bear/event-sourcing` ^0.5 as well as ^0.4. In 0.5, `DevObservationModule` takes the installing context module, `new DevObservationModule($dir, $this)`; an application that installs it should require `bear/event-sourcing` itself, `^0.4` to keep the old constructor.
