@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- `story-docs` reads `alps.json`, `alps.html`, `alps.svg` and `alps.<flow>.svg` from the project root when it has `alps.json`, otherwise from `docs/` as before. An app that keeps `alps.json` at its root can drop `--alps=.`; a project with `alps.json` at its root that publishes the diagrams from `docs/` passes `--alps=docs`.
+- `story-docs` reads `alps.json` and its diagrams from the project root when the root has `alps.json`, otherwise from `docs/`. Pass `--alps=docs` to read them from `docs/`.
 
 ## [1.12.0] - 2026-12-17
 
