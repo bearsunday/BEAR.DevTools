@@ -1114,6 +1114,54 @@ final class StoryDocsCliTest extends TestCase
         );
     }
 
+    public function testReadsTheAlpsOfTheProjectRootWhenItHasAlpsJsonOtherwiseOfDocs(): void
+    {
+        $project = $this->tempDir . '/project';
+        $alps = static fn (string $id): string => json_encode(['alps' => ['descriptor' => [['id' => $id, 'type' => 'safe']]]], JSON_THROW_ON_ERROR);
+        $files = [
+            'vendor/autoload.php' => sprintf("<?php\n\nrequire %s;\n", var_export(dirname(__DIR__, 2) . '/vendor/autoload.php', true)),
+            'vendor/bin/story-docs' => sprintf(
+                "<?php\n\n\$GLOBALS['_composer_autoload_path'] = __DIR__ . '/..'.'/autoload.php';\n\nreturn include %s;\n",
+                var_export(dirname(__DIR__, 2) . '/bin/story-docs', true),
+            ),
+            'tests/Story/golden/browse.stree.txt' => "link_request get 'page://self/index'\n└── close link_response\n    ├── code: 200\n",
+            'docs/alps.json' => $alps('goDocs'),
+            'docs/alps.svg' => '',
+            'other/alps.json' => $alps('goOther'),
+        ];
+        foreach ($files as $file => $content) {
+            $path = $project . '/' . $file;
+            if (! is_dir(dirname($path))) {
+                mkdir(dirname($path), 0777, true);
+            }
+
+            file_put_contents($path, $content);
+        }
+
+        $bin = $project . '/vendor/bin/story-docs';
+        $index = $project . '/docs/stories/index.md';
+
+        $docs = $this->runCli([], $bin);
+
+        $this->assertSame(0, $docs['exit'], $docs['output']);
+        $this->assertStringContainsString("# Story Docs\n\n[![ALPS Diagram](../alps.svg)](../alps.svg)", (string) file_get_contents($index));
+        $this->assertStringEndsWith("\n- `goDocs`\n", (string) file_get_contents($index));
+
+        file_put_contents($project . '/alps.json', $alps('goRoot'));
+        file_put_contents($project . '/alps.svg', '');
+        $root = $this->runCli([], $bin);
+
+        $this->assertSame(0, $root['exit'], $root['output']);
+        $this->assertStringContainsString("# Story Docs\n\n[![ALPS Diagram](../../alps.svg)](../../alps.svg)", (string) file_get_contents($index));
+        $this->assertStringEndsWith("\n- `goRoot`\n", (string) file_get_contents($index));
+
+        $explicit = $this->runCli(['--alps=' . $project . '/other'], $bin);
+
+        $this->assertSame(0, $explicit['exit'], $explicit['output']);
+        $this->assertStringContainsString("# Story Docs\n\nStory (1)", (string) file_get_contents($index));
+        $this->assertStringEndsWith("\n- `goOther`\n", (string) file_get_contents($index));
+    }
+
     public function testShowsTheScreenLogAtTheBottomOfTheStoryPage(): void
     {
         $goldenDir = $this->tempDir . '/golden';

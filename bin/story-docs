@@ -47,7 +47,7 @@ $htmlLogDir = $projectRoot . '/tests/Http/log/html';
 $screenLogDir = $projectRoot . '/tests/Http/log/screen';
 $alpsUrl = null;
 $alpsEmbed = false;
-$alpsDir = $projectRoot . '/docs';
+$alpsDir = null;
 $sourceUrl = null;
 /** @var list<string> $methods */
 $methods = [];
@@ -70,7 +70,8 @@ Options:
   --screen-log=<dir>       Screenshots taken by story-screens, shown at the bottom of each story page
                            (default: <projectRoot>/tests/Http/log/screen)
   --alps=<dir>             Directory of alps.svg, alps.html and alps.<flow>.svg to show as images,
-                           and of alps.json to caption the screens with (default: <projectRoot>/docs)
+                           and of alps.json to caption the screens with
+                           (default: <projectRoot> if it has alps.json, otherwise <projectRoot>/docs)
   --alps-url=<template>    ALPS diagram URL template with {flow} placeholder
   --alps-embed             Embed filtered ALPS diagram iframe on each story page in place of the images
                            (requires --alps-url)
@@ -180,6 +181,7 @@ if ($alpsEmbed && $alpsUrl !== null) {
         : $beforeFragment . (str_contains($beforeFragment, '?') ? '&' : '?') . 'embed=1' . ($fragment === null ? '' : '#' . $fragment);
 }
 
+$alpsDir ??= is_file($projectRoot . '/alps.json') ? $projectRoot : $projectRoot . '/docs';
 $resolvedStories = $storiesExplicit || is_file($storiesFile) ? $storiesFile : null;
 $alpsProfile = new AlpsProfile(rtrim($alpsDir, '/\\') . '/alps.json');
 $screenLog = new ScreenLog(
