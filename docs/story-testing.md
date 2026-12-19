@@ -231,7 +231,7 @@ When a `Stories` class also defines non-story DataProviders (such as error or up
 | `--http-log=<dir>` | `<projectRoot>/tests/Http/log/http` | Per-story API HTTP `.log` directory |
 | `--html-log=<dir>` | `<projectRoot>/tests/Http/log/html` | Per-story HTML HTTP `.log` directory |
 | `--screen-log=<dir>` | `<projectRoot>/tests/Http/log/screen` | Screenshots taken by `story-screens`, shown at the bottom of each story page (see below) |
-| `--alps=<dir>` | `<projectRoot>` if it has `alps.json`, otherwise `<projectRoot>/docs` | Directory of `alps.svg`, `alps.html` and `alps.<flow>.svg`, shown as images, and of `alps.json`, which captions the screens and lists the transitions no story follows (see below) |
+| `--alps=<dir>` | `<projectRoot>` | Directory of `alps.svg`, `alps.html` and `alps.<flow>.svg`, shown as images, and of `alps.json`, which captions the screens and lists the transitions no story follows (see below) |
 | `--alps-url=<template>` | *(none)* | ALPS diagram URL template with required `{flow}` placeholder |
 | `--alps-embed` | *(off)* | Embed a filtered ALPS diagram `<iframe>` (`embed=1`) on each story page in place of the images (requires `--alps-url`) |
 | `--source-url=<template>` | *(none)* | Link each page under **Flow** on a story page to its resource method, with `{path}` or `{file}` and optional `{line}` |
@@ -259,7 +259,7 @@ addEventListener('message', (e) => {
 </script>
 ```
 
-`story-docs` shows the diagrams it finds in `--alps=<dir>` (by default the project root when it has `alps.json`, otherwise `docs/`) as images, which github.com shows too, while it shows the `<iframe>` of `--alps-embed` as text:
+`story-docs` shows the diagrams it finds in `--alps=<dir>` (by default the project root) as images, which github.com shows too, while it shows the `<iframe>` of `--alps-embed` as text:
 
 - `alps.svg` at the top of `index.md`, linked to `alps.html` when it is there
 - `alps.<flow>.svg` on the story pages of that flow, linked to its `--alps-url` page when given, unless `--alps-embed` embeds the diagram instead
@@ -269,9 +269,9 @@ github.com fits the images to the page; a layout of your own needs `img { max-wi
 `asd` writes `alps.html` and `alps.svg` next to `alps.json`. The diagram of a flow needs `asd` 2.4 or later and its own name:
 
 ```bash
-asd docs/alps.json
-asd -f svg docs/alps.json
-asd -f svg --tag flow-checkout -o docs/alps.flow-checkout.svg docs/alps.json
+asd alps.json
+asd -f svg alps.json
+asd -f svg --tag flow-checkout -o alps.flow-checkout.svg alps.json
 vendor/bin/story-docs --alps-url='https://example.github.io/app/alps.html?tag={flow}&tagOnly=1'
 ```
 

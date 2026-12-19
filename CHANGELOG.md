@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- `story-docs` reads `alps.json` and its diagrams from the project root when the root has `alps.json`, otherwise from `docs/`. Pass `--alps=docs` to read them from `docs/`.
+- `story-docs` reads `alps.json` and its diagrams from the project root by default. A project that keeps them in `docs/` passes `--alps=docs`.
 
 ## [1.12.0] - 2026-12-17
 
