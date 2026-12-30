@@ -7,14 +7,12 @@ namespace BEAR\Dev\Story;
 use BEAR\Dev\Http\HttpResource;
 use BEAR\Dev\Story\Exception\StoryException;
 use BEAR\Dev\Story\Internal\GoldenFiles;
-use BEAR\Dev\Story\Internal\StoryTree;
+use BEAR\Dev\Story\Internal\GoldenTree;
 use BEAR\Resource\LinkType;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use Koriym\FileUpload\AbstractFileUpload;
 use Koriym\FileUpload\FileUpload;
-use PHPUnit\Framework\AssertionFailedError;
-use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
@@ -22,7 +20,6 @@ use function array_key_exists;
 use function array_map;
 use function dirname;
 use function explode;
-use function file_get_contents;
 use function is_array;
 use function is_file;
 use function is_int;
@@ -43,8 +40,6 @@ abstract class AbstractStoryTest extends TestCase
     /** PHP nests a multipart field name at `[` and turns `.` and spaces into `_`. */
     private const FIELD_NAME_PHP_CHANGES = '[. ';
 
-    /** @var array<string, StoryTree> */
-    private static array $trees = [];
     private ResourceInterface|null $resource = null;
 
     abstract protected function newResource(): ResourceInterface;
@@ -107,37 +102,10 @@ abstract class AbstractStoryTest extends TestCase
             return;
         }
 
-        try {
-            $this->assertEnd($ro, $code, $path, $body);
-        } catch (AssertionFailedError $e) {
-            $comparison = $e instanceof ExpectationFailedException ? $e->getComparisonFailure() : null;
-
-            throw new ExpectationFailedException($this->withTree($e, $resource), $comparison, $e);
-        }
-
-        $this->assertTree($resource);
-    }
-
-    /**
-     * The end says that the story went wrong, and the tree says where
-     *
-     * The tree is not written as received: `story-accept` would make a story that ends wrong the golden one.
-     */
-    private function withTree(AssertionFailedError $end, StoryResource $resource): string
-    {
-        $tree = $this->renderTree($resource);
-        $golden = $this->goldenFiles()->goldenFile($this->storyName());
-        if (! is_file($golden)) {
-            return sprintf("%s\n\nThe tree of the story (no golden file at %s):\n%s", $end->getMessage(), $golden, $tree);
-        }
-
-        try {
-            $this->assertSame(file_get_contents($golden), $tree);
-        } catch (ExpectationFailedException $e) {
-            return sprintf("%s\n\nThe tree of the story differs from %s:%s", $end->getMessage(), $golden, (string) $e->getComparisonFailure()?->getDiff());
-        }
-
-        return sprintf("%s\n\nThe tree of the story is the same as %s", $end->getMessage(), $golden);
+        (new GoldenTree($this->projectRoot(), $this->goldenFiles(), $this->storyName()))->assert(
+            $resource,
+            fn () => $this->assertEnd($ro, $code, $path, $body),
+        );
     }
 
     /** @param array<string, string> $files */
@@ -203,43 +171,6 @@ abstract class AbstractStoryTest extends TestCase
             $actual = $this->resolveBodyValue($ro->body, $key);
             $this->assertSame($expected, $actual, $key);
         }
-    }
-
-    private function assertTree(StoryResource $resource): void
-    {
-        $tree = $this->renderTree($resource);
-        $files = $this->goldenFiles();
-        $storyName = $this->storyName();
-        $golden = $files->goldenFile($storyName);
-        $expected = is_file($golden) ? file_get_contents($golden) : false;
-        if ($expected === $tree) {
-            $files->clearReceived($storyName);
-            $this->assertSame($expected, $tree);
-
-            return;
-        }
-
-        $received = $files->writeReceived($storyName, $tree);
-        if ($expected === false) {
-            $this->fail(sprintf(
-                'No golden file at %s. Review %s and move it to the golden path to accept.',
-                $golden,
-                $received,
-            ));
-        }
-
-        $this->assertSame(
-            $expected,
-            $tree,
-            sprintf('Golden mismatch. Review %s and replace %s if intended.', $received, $golden),
-        );
-    }
-
-    private function renderTree(StoryResource $resource): string
-    {
-        $root = $this->projectRoot();
-
-        return (self::$trees[$root] ??= new StoryTree($root))->render($resource->flushLog());
     }
 
     /** @psalm-suppress InternalMethod PHPUnit exposes no public data-set key accessor */
