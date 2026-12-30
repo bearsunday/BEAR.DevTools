@@ -210,6 +210,54 @@ final class StoryResourceTest extends AbstractStoryTest
         $this->assertFileDoesNotExist($received);
     }
 
+    public function testAWrongEndShowsTheTreeWithoutLeavingItToAccept(): void
+    {
+        $this->useStoryResource = true;
+        $received = $this->tempDir . '/received/' . GoldenFiles::fileName(__FUNCTION__);
+        $golden = $this->tempDir . '/golden/' . GoldenFiles::fileName(__FUNCTION__);
+
+        // 1. No golden -> the whole tree
+        $message = $this->messageOfAWrongEnd(Code::CREATED, ['page' => 'form']);
+        $this->assertStringContainsString('200 is identical to 201', $message);
+        $this->assertStringContainsString('no golden file at ' . $golden, $message);
+        $this->assertStringContainsString("resource_request get 'page://self/form'", $message);
+        $this->assertFileDoesNotExist($received);
+
+        // 2. Another golden -> the difference
+        mkdir($this->tempDir . '/golden', 0777, true);
+        file_put_contents($golden, "different golden\n");
+        $message = $this->messageOfAWrongEnd(Code::CREATED, ['page' => 'form']);
+        $this->assertStringContainsString('200 is identical to 201', $message);
+        $this->assertStringContainsString('differs from ' . $golden, $message);
+        $this->assertStringContainsString("-'different golden", $message);
+        $this->assertStringContainsString("resource_request get 'page://self/form'", $message);
+        $this->assertFileDoesNotExist($received);
+
+        // 3. The golden of the story -> only the end is wrong, here a body key that is missing
+        try {
+            $this->assertStory('page://self/form', Code::OK, '/form');
+            $this->fail('Expected golden mismatch failure.');
+        } catch (AssertionFailedError) {
+            $this->goldenFiles()->accept();
+        }
+
+        $message = $this->messageOfAWrongEnd(Code::OK, ['nope' => 1]);
+        $this->assertStringContainsString('Missing body key "nope"', $message);
+        $this->assertStringContainsString('is the same as ' . $golden, $message);
+    }
+
+    /** @param array<string, mixed> $body */
+    private function messageOfAWrongEnd(int $code, array $body): string
+    {
+        try {
+            $this->assertStory('page://self/form', $code, '/form', $body);
+        } catch (AssertionFailedError $e) {
+            return $e->getMessage();
+        }
+
+        $this->fail('Expected the end to be wrong.');
+    }
+
     public function testStoryModuleBindsSingletonLoggerInvokerAndLinker(): void
     {
         $module = new StoryModule(new ResourceModule('BEAR\\Dev'), ['extraSecret']);

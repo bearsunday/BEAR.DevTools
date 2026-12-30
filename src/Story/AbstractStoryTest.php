@@ -13,6 +13,8 @@ use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use Koriym\FileUpload\AbstractFileUpload;
 use Koriym\FileUpload\FileUpload;
+use PHPUnit\Framework\AssertionFailedError;
+use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
@@ -98,12 +100,44 @@ abstract class AbstractStoryTest extends TestCase
     protected function assertStory(string $uri, int $code, string $path, array $body = [], array $files = []): void
     {
         $resource = $this->resource();
-        $this->assertEnd($this->get($resource, $uri, $files), $code, $path, $body);
+        $ro = $this->get($resource, $uri, $files);
         if (! $resource instanceof StoryResource) {
+            $this->assertEnd($ro, $code, $path, $body);
+
             return;
         }
 
+        try {
+            $this->assertEnd($ro, $code, $path, $body);
+        } catch (AssertionFailedError $e) {
+            $comparison = $e instanceof ExpectationFailedException ? $e->getComparisonFailure() : null;
+
+            throw new ExpectationFailedException($this->withTree($e, $resource), $comparison, $e);
+        }
+
         $this->assertTree($resource);
+    }
+
+    /**
+     * The end says that the story went wrong, and the tree says where
+     *
+     * The tree is not written as received: `story-accept` would make a story that ends wrong the golden one.
+     */
+    private function withTree(AssertionFailedError $end, StoryResource $resource): string
+    {
+        $tree = $this->renderTree($resource);
+        $golden = $this->goldenFiles()->goldenFile($this->storyName());
+        if (! is_file($golden)) {
+            return sprintf("%s\n\nThe tree of the story (no golden file at %s):\n%s", $end->getMessage(), $golden, $tree);
+        }
+
+        try {
+            $this->assertSame(file_get_contents($golden), $tree);
+        } catch (ExpectationFailedException $e) {
+            return sprintf("%s\n\nThe tree of the story differs from %s:%s", $end->getMessage(), $golden, (string) $e->getComparisonFailure()?->getDiff());
+        }
+
+        return sprintf("%s\n\nThe tree of the story is the same as %s", $end->getMessage(), $golden);
     }
 
     /** @param array<string, string> $files */
@@ -173,8 +207,7 @@ abstract class AbstractStoryTest extends TestCase
 
     private function assertTree(StoryResource $resource): void
     {
-        $root = $this->projectRoot();
-        $tree = (self::$trees[$root] ??= new StoryTree($root))->render($resource->flushLog());
+        $tree = $this->renderTree($resource);
         $files = $this->goldenFiles();
         $storyName = $this->storyName();
         $golden = $files->goldenFile($storyName);
@@ -200,6 +233,13 @@ abstract class AbstractStoryTest extends TestCase
             $tree,
             sprintf('Golden mismatch. Review %s and replace %s if intended.', $received, $golden),
         );
+    }
+
+    private function renderTree(StoryResource $resource): string
+    {
+        $root = $this->projectRoot();
+
+        return (self::$trees[$root] ??= new StoryTree($root))->render($resource->flushLog());
     }
 
     /** @psalm-suppress InternalMethod PHPUnit exposes no public data-set key accessor */
