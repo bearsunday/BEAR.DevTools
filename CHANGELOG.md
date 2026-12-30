@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- When the code, the path or the body of a story is not the expected one, `assertStory()` with a `StoryResource` also shows how its tree differs from the golden, so the failure names the step that went wrong. It writes no received file then, because `story-accept` would accept the wrong story.
+- When the code, the path or the body of a story is not the expected one, `assertStory()` with a `StoryResource` also shows how its tree differs from the golden, so the failure names the step that went wrong. It leaves no received file then, because `story-accept` would accept the wrong story.
 - `story-docs` reads `alps.json` and its diagrams from the project root by default. A project that keeps them in `docs/` passes `--alps=docs`.
 
 ## [1.12.0] - 2026-12-17

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace BEAR\Dev\Story;
 
 use BEAR\AppMeta\Meta;
+use BEAR\Dev\FakeBrokenFormatter;
 use BEAR\Dev\Story\Exception\StoryException;
 use BEAR\Dev\Story\Internal\GoldenFiles;
+use BEAR\Dev\Story\Internal\GoldenTree;
 use BEAR\Dev\Story\Internal\StoryModule;
 use BEAR\EventSourcing\Resource\SemanticLogInvoker;
 use BEAR\EventSourcing\Resource\SemanticLogLinker;
@@ -26,6 +28,7 @@ use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\ExpectationFailedException;
 use Ray\Di\Injector;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -36,11 +39,14 @@ use function file_put_contents;
 use function glob;
 use function is_dir;
 use function json_decode;
+use function json_encode;
 use function mkdir;
 use function random_bytes;
 use function rmdir;
 use function sys_get_temp_dir;
 use function unlink;
+
+use const JSON_THROW_ON_ERROR;
 
 final class StoryResourceTest extends AbstractStoryTest
 {
@@ -223,7 +229,8 @@ final class StoryResourceTest extends AbstractStoryTest
         $this->assertStringContainsString("resource_request get 'page://self/form'", $message);
         $this->assertFileDoesNotExist($received);
 
-        // 2. Another golden -> the difference
+        // 2. Another golden -> the difference, and what an earlier run left to accept is gone
+        $this->goldenFiles()->writeReceived(__FUNCTION__, "earlier tree\n");
         mkdir($this->tempDir . '/golden', 0777, true);
         file_put_contents($golden, "different golden\n");
         $message = $this->messageOfAWrongEnd(Code::CREATED, ['page' => 'form']);
@@ -244,6 +251,25 @@ final class StoryResourceTest extends AbstractStoryTest
         $message = $this->messageOfAWrongEnd(Code::OK, ['nope' => 1]);
         $this->assertStringContainsString('Missing body key "nope"', $message);
         $this->assertStringContainsString('is the same as ' . $golden, $message);
+    }
+
+    public function testAWrongEndIsToldWhenItsTreeCannotBeShown(): void
+    {
+        $this->useStoryResource = true;
+        mkdir($this->tempDir . '/vendor/composer', 0777, true);
+        file_put_contents($this->tempDir . '/vendor/composer/installed.json', json_encode([
+            'packages' => [['extra' => ['stree' => ['formatters' => ['resource_request' => FakeBrokenFormatter::class]]]]],
+        ], JSON_THROW_ON_ERROR));
+        $resource = $this->resource();
+        $this->assertInstanceOf(StoryResource::class, $resource);
+        $resource->get('page://self/form');
+
+        $this->expectException(ExpectationFailedException::class);
+        $this->expectExceptionMessage("the end is wrong\n\nThe tree of the story cannot be shown: broken formatter");
+        (new GoldenTree($this->tempDir, $this->goldenFiles(), __FUNCTION__))->assert(
+            $resource,
+            static fn () => self::fail('the end is wrong'),
+        );
     }
 
     /** @param array<string, mixed> $body */

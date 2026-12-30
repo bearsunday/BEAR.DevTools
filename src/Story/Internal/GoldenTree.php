@@ -9,6 +9,7 @@ use Closure;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\ExpectationFailedException;
+use Throwable;
 
 use function file_get_contents;
 use function is_file;
@@ -38,21 +39,32 @@ final class GoldenTree
      */
     public function assert(StoryResource $resource, Closure $assertEnd): void
     {
-        $tree = (self::$trees[$this->projectRoot] ??= new StoryTree($this->projectRoot))->render($resource->flushLog());
         try {
             $assertEnd();
         } catch (AssertionFailedError $e) {
+            $this->files->clearReceived($this->storyName);
             $comparison = $e instanceof ExpectationFailedException ? $e->getComparisonFailure() : null;
 
-            throw new ExpectationFailedException($e->getMessage() . "\n\n" . $this->describe($tree), $comparison, $e);
+            throw new ExpectationFailedException($e->getMessage() . "\n\n" . $this->describe($resource), $comparison, $e);
         }
 
-        $this->assertGolden($tree);
+        $this->assertGolden($this->render($resource));
+    }
+
+    private function render(StoryResource $resource): string
+    {
+        return (self::$trees[$this->projectRoot] ??= new StoryTree($this->projectRoot))->render($resource->flushLog());
     }
 
     /** Leaves no received file: `story-accept` would make a story that ends wrong the golden one. */
-    private function describe(string $tree): string
+    private function describe(StoryResource $resource): string
     {
+        try {
+            $tree = $this->render($resource);
+        } catch (Throwable $e) {
+            return sprintf('The tree of the story cannot be shown: %s', $e->getMessage());
+        }
+
         $golden = $this->files->goldenFile($this->storyName);
         if (! is_file($golden)) {
             return sprintf("The tree of the story (no golden file at %s):\n%s", $golden, $tree);
