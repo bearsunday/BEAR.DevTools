@@ -32,11 +32,7 @@ final class GoldenTree
     ) {
     }
 
-    /**
-     * The end says that the story went wrong, and the tree says where
-     *
-     * @param Closure(): void $assertEnd
-     */
+    /** @param Closure(): void $assertEnd */
     public function assert(StoryResource $resource, Closure $assertEnd): void
     {
         try {
@@ -56,7 +52,7 @@ final class GoldenTree
         return (self::$trees[$this->projectRoot] ??= new StoryTree($this->projectRoot))->render($resource->flushLog());
     }
 
-    /** Leaves no received file: `story-accept` would make a story that ends wrong the golden one. */
+    /** Writes no received file, which `story-accept` would take for the golden */
     private function describe(StoryResource $resource): string
     {
         try {
