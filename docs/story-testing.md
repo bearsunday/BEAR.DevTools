@@ -319,6 +319,8 @@ Instead of using an environment variable such as `UPDATE_GOLDEN=1` to mutate tra
 2. **No environment-variable branching in test code.** Tests stay deterministic and pure in local and CI runs.
 3. **Explicit review before promotion.** You inspect the received snapshot (or diff) and promote only what you intend to accept with `vendor/bin/story-accept`.
 
+When the story ends with another code, path or body than its row says, the failure shows that first and then how the tree differs from the golden. No received file is written for it, and one left by an earlier run is removed, so `story-accept` does not promote a story that ends wrong.
+
 ### Workflow
 
 ```bash

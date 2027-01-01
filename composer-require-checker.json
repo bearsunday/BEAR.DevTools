@@ -7,6 +7,9 @@
     "xhprof_disable", "xhprof_enable", "XHPROF_FLAGS_CPU", "XHPROF_FLAGS_MEMORY", "XHPROF_FLAGS_NO_BUILTINS",
     "XHProfRuns_Default",
     "Madapaja\\TwigModule\\Annotation\\TwigPaths",
+    "PHPUnit\\Framework\\Assert",
+    "PHPUnit\\Framework\\AssertionFailedError",
+    "PHPUnit\\Framework\\ExpectationFailedException",
     "PHPUnit\\Framework\\TestCase"
   ]
 }

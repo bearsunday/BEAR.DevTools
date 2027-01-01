@@ -7,7 +7,7 @@ namespace BEAR\Dev\Story;
 use BEAR\Dev\Http\HttpResource;
 use BEAR\Dev\Story\Exception\StoryException;
 use BEAR\Dev\Story\Internal\GoldenFiles;
-use BEAR\Dev\Story\Internal\StoryTree;
+use BEAR\Dev\Story\Internal\GoldenTree;
 use BEAR\Resource\LinkType;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
@@ -20,7 +20,6 @@ use function array_key_exists;
 use function array_map;
 use function dirname;
 use function explode;
-use function file_get_contents;
 use function is_array;
 use function is_file;
 use function is_int;
@@ -41,8 +40,6 @@ abstract class AbstractStoryTest extends TestCase
     /** PHP nests a multipart field name at `[` and turns `.` and spaces into `_`. */
     private const FIELD_NAME_PHP_CHANGES = '[. ';
 
-    /** @var array<string, StoryTree> */
-    private static array $trees = [];
     private ResourceInterface|null $resource = null;
 
     abstract protected function newResource(): ResourceInterface;
@@ -98,12 +95,17 @@ abstract class AbstractStoryTest extends TestCase
     protected function assertStory(string $uri, int $code, string $path, array $body = [], array $files = []): void
     {
         $resource = $this->resource();
-        $this->assertEnd($this->get($resource, $uri, $files), $code, $path, $body);
+        $ro = $this->get($resource, $uri, $files);
         if (! $resource instanceof StoryResource) {
+            $this->assertEnd($ro, $code, $path, $body);
+
             return;
         }
 
-        $this->assertTree($resource);
+        (new GoldenTree($this->projectRoot(), $this->goldenFiles(), $this->storyName()))->assert(
+            $resource,
+            fn () => $this->assertEnd($ro, $code, $path, $body),
+        );
     }
 
     /** @param array<string, string> $files */
@@ -169,37 +171,6 @@ abstract class AbstractStoryTest extends TestCase
             $actual = $this->resolveBodyValue($ro->body, $key);
             $this->assertSame($expected, $actual, $key);
         }
-    }
-
-    private function assertTree(StoryResource $resource): void
-    {
-        $root = $this->projectRoot();
-        $tree = (self::$trees[$root] ??= new StoryTree($root))->render($resource->flushLog());
-        $files = $this->goldenFiles();
-        $storyName = $this->storyName();
-        $golden = $files->goldenFile($storyName);
-        $expected = is_file($golden) ? file_get_contents($golden) : false;
-        if ($expected === $tree) {
-            $files->clearReceived($storyName);
-            $this->assertSame($expected, $tree);
-
-            return;
-        }
-
-        $received = $files->writeReceived($storyName, $tree);
-        if ($expected === false) {
-            $this->fail(sprintf(
-                'No golden file at %s. Review %s and move it to the golden path to accept.',
-                $golden,
-                $received,
-            ));
-        }
-
-        $this->assertSame(
-            $expected,
-            $tree,
-            sprintf('Golden mismatch. Review %s and replace %s if intended.', $received, $golden),
-        );
     }
 
     /** @psalm-suppress InternalMethod PHPUnit exposes no public data-set key accessor */

@@ -98,6 +98,7 @@ src/
 │       ├── DeclaredClasses.php    # Extracts declared class names from a PHP file via tokenizer (internal)
 │       ├── FollowedLinks.php      # The rels of the link chains in a golden that end below 400 (internal)
 │       ├── GoldenFiles.php        # Manages golden/received *.stree.txt files and log slugs (internal)
+│       ├── GoldenTree.php         # Compares the tree of a story with its golden, also when the end is wrong (internal)
 │       ├── HeadlessChrome.php     # Screenshots a page with headless Chrome for story-screens (internal)
 │       ├── HtmlLogScreens.php     # The screens of an HTML log: HTML responses the story does not redirect from (internal)
 │       ├── PageIdentity.php       # When two requests show one page of a Flow (internal)
